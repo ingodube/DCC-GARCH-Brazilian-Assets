@@ -7,18 +7,18 @@ description: Executa, audita e publica o backtest walk-forward de máximo Sharpe
 
 ## Visão geral
 
-Use o pipeline existente como fonte única dos números do relatório. Preserve resultados anteriores, valide a análise antes de redigir conclusões e mantenha o título, os metadados da capa e `TCC/Relatorio_LaTeX/revisao_literatura_preservada.tex` inalterados.
+Use o pipeline existente como fonte única dos números do relatório. Preserve resultados anteriores, valide a análise antes de redigir conclusões e mantenha o título, os metadados da capa e `research-pipeline/Relatorio_LaTeX/revisao_literatura_preservada.tex` inalterados.
 
 ## Fluxo obrigatório
 
-1. Inspecione `TCC/DCC-GARCH-WALK-FORWARD-SHARPE.R` e a configuração padrão. Confirme datas, universo, frequências, custos, restrições e diretório de saída.
+1. Inspecione `research-pipeline/DCC-GARCH-WALK-FORWARD-SHARPE.R` e a configuração padrão. Confirme datas, universo, frequências, custos, restrições e diretório de saída.
 2. Antes de substituir resultados ou `Relatorio.zip`, crie uma cópia datada. Nunca apague os resultados anteriores.
 3. Para alterações de dados, execute primeiro o modo `--smoke --no-solver-sensitivity`. Exija todos os estados `OK` em `validacao_geral.csv`.
-4. Execute o pipeline completo com `Rscript TCC/DCC-GARCH-WALK-FORWARD-SHARPE.R`. Não transcreva resultados manualmente: gere tabelas e narrativa a partir dos CSVs finais.
+4. Execute o pipeline completo com `Rscript research-pipeline/DCC-GARCH-WALK-FORWARD-SHARPE.R`. Não transcreva resultados manualmente: gere tabelas e narrativa a partir dos CSVs finais.
 5. Audite, no mínimo: ausência de look-ahead; 1, 4 e 12 alocações; cobertura e finitude; pesos e limites; covariâncias positivas; turnover e custos; retorno líquido; benchmarks; avisos identificados.
 6. Quando Bitcoin estiver incluído, reconcilie `BTC_BRL = BTC_USD * PTAX`, o corte diário das 17h, o carregamento de fim de semana, os custos da classe Cripto e os fatores anuais de IPCA/IPCA+6%.
 7. Atualize os geradores LaTeX e copie apenas artefatos produzidos pelo resultado validado. Conclusões de superioridade exigem desempenho líquido, diagnósticos e inferência compatíveis.
-8. Compile em `TCC/Relatorio_LaTeX` com MiKTeX: `pdflatex`, `bibtex` e passagens adicionais de `pdflatex` até estabilizar referências. Trate avisos de referência ou citação indefinida como falha.
+8. Compile em `research-pipeline/Relatorio_LaTeX` com MiKTeX: `pdflatex`, `bibtex` e passagens adicionais de `pdflatex` até estabilizar referências. Trate avisos de referência ou citação indefinida como falha.
 9. Renderize todas as páginas do PDF e faça inspeção visual de margens, tabelas, figuras, legendas e paginação.
 10. Verifique por SHA-256 que o arquivo da revisão de literatura não mudou. Recrie `Relatorio.zip` com fontes, referências, tabelas, figuras, PDF e instruções suficientes para reprodução; extraia e confira o conteúdo antes da entrega.
 
@@ -42,14 +42,14 @@ Use o pipeline existente como fonte única dos números do relatório. Preserve 
 ## Pôster SINAPE
 
 - Use `Pôster_SINAPE.zip` apenas como modelo visual e preserve título, autores, instituições, evento e logotipos quando a solicitação assim determinar.
-- Gere tabelas e curvas com `Rscript TCC/GERAR-POSTER-SINAPE.R`; os filtros do pôster ficam registrados em `auditoria_poster.csv`.
+- Gere tabelas e curvas com `Rscript research-pipeline/GERAR-POSTER-SINAPE.R`; os filtros do pôster ficam registrados em `auditoria_poster.csv`.
 - A especificação compacta usa os quatro modelos principais, sem Markowitz-Ledoit-Wolf. A tabela e a figura estáticas filtram a alocação de 02/01/2025 e usam apenas os benchmarks explicitamente selecionados.
 - Na Figura 1 do pôster, apresente rentabilidade acumulada líquida em percentual, com base inicial em 0%; preserve a série patrimonial base 100 apenas para reconciliação e compatibilidade dos CSVs.
 - Para preencher o pôster com informação útil, gere também risco previsto versus realizado, concentração e composição estática por classe diretamente dos CSVs oficiais; reconcilie as seis classes com os 41 ativos.
 - Na Tabela 1 do pôster, preserve a classe de cada ticker no artefato auditável e, quando solicitado, agrupe ações individuais e ETF de ações sob o rótulo "Ações" sem modificar as classes usadas nas restrições do backtest.
 - Nas equações do pôster, represente vetores por letras minúsculas em negrito, componentes por escalares sem negrito e matrizes por letras maiúsculas em negrito.
 - Na revisão editorial do pôster, aplique itálico a estrangeirismos correntes, mas preserve nomes próprios, siglas, códigos, símbolos matemáticos e títulos bibliográficos no estilo acadêmico correspondente.
-- Compile o fonte em `TCC/Poster_SINAPE_final`, renderize a página A0 inteira e recortes em alta resolução do cabeçalho, gráfico, legenda e tabela de pesos.
+- Compile o fonte em `research-pipeline/Poster_SINAPE_final`, renderize a página A0 inteira e recortes em alta resolução do cabeçalho, gráfico, legenda e tabela de pesos.
 - Na revisão visual, preserve fontes principais em `\small` ou maiores, tabelas em `\footnotesize` ou maiores e mantenha 3--5 cm de respiro inferior, sem áreas vazias desproporcionais entre as colunas.
 - Entregue o PDF com nome estável em `output/pdf/` e um ZIP separado, sem substituir o arquivo-base.
 

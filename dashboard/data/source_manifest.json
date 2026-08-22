@@ -1,85 +1,85 @@
 {
-  "source_directory": "C:\\Users\\ingon\\Github\\DCC-GARCH-Brazilian-Assets\\TCC\\resultados_DCC-GARCH-walk-forward-sharpe-btc",
+  "source_directory": "research-pipeline/resultados_DCC-GARCH-walk-forward-sharpe-btc",
   "files": {
     "universo_ativos.csv": {
       "sha256": "8d0f85bc3910820e5110b70ef8084606358d507d66a38c911cceff29e33f531d",
       "rows": 41,
-      "parquet": "data\\parquet\\universo_ativos.parquet"
+      "parquet": "data/parquet/universo_ativos.parquet"
     },
     "calendario_rebalanceamentos.csv": {
       "sha256": "9985b47c0dbfd0b9599013ed00872654e98404a605377ae1a9b1e159b634d98a",
       "rows": 17,
-      "parquet": "data\\parquet\\calendario_rebalanceamentos.parquet"
+      "parquet": "data/parquet/calendario_rebalanceamentos.parquet"
     },
     "cdi_teste.csv": {
       "sha256": "fed5b2cdf15c5e4be33ace5d87690e9dde781f83bee77d4828122b653e565791",
       "rows": 1507,
-      "parquet": "data\\parquet\\cdi_teste.parquet"
+      "parquet": "data/parquet/cdi_teste.parquet"
     },
     "retornos_log_alinhados.csv": {
       "sha256": "55eb4e9791428eff6c209625826198a5a0a4946c007dab5a44de80db2ce9602f",
       "rows": 1492,
-      "parquet": "data\\parquet\\retornos_log_alinhados.parquet"
+      "parquet": "data/parquet/retornos_log_alinhados.parquet"
     },
     "covariancias_previstas.csv": {
       "sha256": "5c89093813bf03e554ffd9ce7dc523a15eee9ad55e9cfe3b65abe11951f22378",
       "rows": 73185,
-      "parquet": "data\\parquet\\covariancias_previstas.parquet"
+      "parquet": "data/parquet/covariancias_previstas.parquet"
     },
     "priors_black_litterman.csv": {
       "sha256": "cab0301d50ffba668127466af1917cf950549b7996a8fa354e70d38dc3385bad",
       "rows": 94095,
-      "parquet": "data\\parquet\\priors_black_litterman.parquet"
+      "parquet": "data/parquet/priors_black_litterman.parquet"
     },
     "diagnostico_retornos_esperados.csv": {
       "sha256": "f7c94349709575d517045bb863aae0ab6a1878f36cb00815912a7810ca2e3ecb",
       "rows": 12,
-      "parquet": "data\\parquet\\diagnostico_retornos_esperados.parquet"
+      "parquet": "data/parquet/diagnostico_retornos_esperados.parquet"
     },
     "metricas_carteiras.csv": {
       "sha256": "01c9b26163499abe97de12d33608ad57375dfb00fa028bab554e3d60e04f1eaf",
       "rows": 448,
-      "parquet": "data\\parquet\\metricas_carteiras.parquet"
+      "parquet": "data/parquet/metricas_carteiras.parquet"
     },
     "retornos_diarios_carteiras.csv": {
       "sha256": "27a3438e9b137ed97044ce89e504137e7522cfefc6ee1dffe200a8700689bc4c",
       "rows": 111552,
-      "parquet": "data\\parquet\\retornos_diarios_carteiras.parquet"
+      "parquet": "data/parquet/retornos_diarios_carteiras.parquet"
     },
     "pesos_alvo.csv": {
       "sha256": "3bbe0c630add94a6127aeb9f4a8efece261556a194c76bc0f87013f718a0480d",
       "rows": 101065,
-      "parquet": "data\\parquet\\pesos_alvo.parquet"
+      "parquet": "data/parquet/pesos_alvo.parquet"
     },
     "risco_previsto_realizado.csv": {
       "sha256": "c96106c1bbe01a76dd810754a7d453de54fff19c1f5858d012f44101ab0f89ca",
       "rows": 68,
-      "parquet": "data\\parquet\\risco_previsto_realizado.parquet"
+      "parquet": "data/parquet/risco_previsto_realizado.parquet"
     },
     "fronteiras_eficientes.csv": {
       "sha256": "f16116c9b94d575e9390d8ea9b6d34bc37f40983e4add5006ce5f1b87e13c605",
       "rows": 4250,
-      "parquet": "data\\parquet\\fronteiras_eficientes.parquet"
+      "parquet": "data/parquet/fronteiras_eficientes.parquet"
     },
     "testes_significancia_bootstrap.csv": {
       "sha256": "6a64dc98147235adfc931e4c053e661ade146e3744a3dde7bbccf25de4b6db7f",
       "rows": 135,
-      "parquet": "data\\parquet\\testes_significancia_bootstrap.parquet"
+      "parquet": "data/parquet/testes_significancia_bootstrap.parquet"
     },
     "validacao_geral.csv": {
       "sha256": "b88b03fc50739ec63096935adb98a037ab0422e4229ec0a8800734db41662011",
       "rows": 17,
-      "parquet": "data\\parquet\\validacao_geral.parquet"
+      "parquet": "data/parquet/validacao_geral.parquet"
     },
     "bitcoin_preco_componentes.csv": {
       "sha256": "160c1c54a648e1c88d6b32202e249960cce438c8d43dd18e014049e056d455c4",
       "rows": 1493,
-      "parquet": "data\\parquet\\bitcoin_preco_componentes.parquet"
+      "parquet": "data/parquet/bitcoin_preco_componentes.parquet"
     },
     "benchmarks_inflacao_diarios.csv": {
       "sha256": "1a0c5e1f4b398086b27b49db47c524d0f6ced5e7b07827e5240b941055ffc116",
       "rows": 249,
-      "parquet": "data\\parquet\\benchmarks_inflacao_diarios.parquet"
+      "parquet": "data/parquet/benchmarks_inflacao_diarios.parquet"
     }
   }
 }

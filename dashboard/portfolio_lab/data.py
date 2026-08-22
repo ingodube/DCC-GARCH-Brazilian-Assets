@@ -7,9 +7,9 @@ import numpy as np
 import pandas as pd
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-RESULTS_DIR = REPO_ROOT / "TCC" / "resultados_DCC-GARCH-walk-forward-sharpe-btc"
+RESULTS_DIR = REPO_ROOT / "research-pipeline" / "resultados_DCC-GARCH-walk-forward-sharpe-btc"
 PARQUET_DIR = REPO_ROOT / "dashboard" / "data" / "parquet"
-POSTER_DIR = REPO_ROOT / "TCC" / "Poster_SINAPE_final" / "gerados"
+POSTER_DIR = REPO_ROOT / "research-pipeline" / "Poster_SINAPE_final" / "gerados"
 TEST_START = pd.Timestamp("2025-01-02")
 TEST_END = pd.Timestamp("2025-12-30")
 ANNUALIZATION = 252

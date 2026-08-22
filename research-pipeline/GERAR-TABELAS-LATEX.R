@@ -1,7 +1,7 @@
 options(stringsAsFactors = FALSE)
 
-output <- "TCC/resultados_DCC-GARCH-walk-forward-sharpe-btc"
-latex_dir <- "TCC/Relatorio_LaTeX"
+output <- "research-pipeline/resultados_DCC-GARCH-walk-forward-sharpe-btc"
+latex_dir <- "research-pipeline/Relatorio_LaTeX"
 read_csv <- function(name) utils::read.csv(file.path(output, name), check.names = FALSE)
 write_tex <- function(name, lines) writeLines(lines, file.path(latex_dir, name), useBytes = TRUE)
 pct <- function(x, digits = 2) sprintf(paste0("%.", digits, "f\\%%"), 100 * as.numeric(x))

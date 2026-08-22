@@ -1,5 +1,5 @@
 Sys.setenv(DCC_WF_SOURCE_ONLY = "1")
-source("TCC/DCC-GARCH-WALK-FORWARD-SHARPE.R")
+source("research-pipeline/DCC-GARCH-WALK-FORWARD-SHARPE.R")
 
 config <- default_sharpe_walk_forward_config()
 output <- config$output_dir

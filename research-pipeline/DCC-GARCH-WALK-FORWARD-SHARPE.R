@@ -14,7 +14,7 @@ sharpe_script_arg <- grep("^--file=", commandArgs(trailingOnly = FALSE), value =
 sharpe_script_dir <- if (length(sharpe_script_arg) == 1L) {
   dirname(normalizePath(sub("^--file=", "", sharpe_script_arg), winslash = "/"))
 } else {
-  normalizePath(file.path(getwd(), "TCC"), winslash = "/", mustWork = FALSE)
+  normalizePath(file.path(getwd(), "research-pipeline"), winslash = "/", mustWork = FALSE)
 }
 Sys.setenv(DCC_WF_SOURCE_ONLY = "1")
 source(file.path(sharpe_script_dir, "DCC-GARCH-WALK-FORWARD.R"), local = FALSE)

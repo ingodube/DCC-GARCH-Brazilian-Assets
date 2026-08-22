@@ -15,27 +15,27 @@ editado.
 
 | Arquivo | Sintaxe | Execucao | Primeiro bloqueio |
 |---|---:|---:|---|
-| `Dados/Estima.R` | OK | Falha | Pacote `rumidas` ausente |
-| `Dados/TCC II Portfolios_V3.R` | OK | Falha | Pacote `tidyverse` ausente |
-| `Dados/TCC II Portfolios_V4.R` | OK | Falha | Pacote `tidyverse` ausente |
-| `Dados/TCC II Portfolios.R` | OK | Falha | Pacote `tidyverse` ausente |
-| `TCC II GARCH.R` | OK | Falha | Pacote `tidyverse` ausente |
-| `TCC II.R` | OK | Falha | Pacote `tidyverse` ausente |
-| `TCC.descritiva.aprimorada.R` | OK | Falha | Pacote `GetBCBData` ausente |
-| `TCC.descritiva.R` | OK | Falha | Pacote `GetBCBData` ausente |
-| `Teste.R` | OK | Falha | `install.packages()` sem repositorio CRAN definido |
-| `TCC/Dados/Estima.R` | OK | Falha | Pacote `rumidas` ausente |
-| `TCC/Dados/TCC II Portfolios_V2.R` | OK | Falha | Pacote `tidyverse` ausente |
-| `TCC/Dados/TCC II Portfolios.R` | OK | Falha | Pacote `tidyverse` ausente |
-| `TCC/TCC II GARCH.R` | OK | Falha | Pacote `tidyverse` ausente |
-| `TCC/TCC II.R` | OK | Falha | Pacote `tidyverse` ausente |
-| `TCC/TCC.descritiva.aprimorada.R` | OK | Falha | Pacote `GetBCBData` ausente |
-| `TCC/TCC.descritiva.R` | OK | Falha | Pacote `GetBCBData` ausente |
-| `TCC/Teste.R` | OK | Falha | `install.packages()` sem repositorio CRAN definido |
+| `research-pipeline/Dados/Estima.R` | OK | Falha | Pacote `rumidas` ausente |
+| `research-pipeline/Dados/TCC II Portfolios_V3.R` | OK | Falha | Pacote `tidyverse` ausente |
+| `research-pipeline/Dados/TCC II Portfolios_V4.R` | OK | Falha | Pacote `tidyverse` ausente |
+| `research-pipeline/Dados/TCC II Portfolios.R` | OK | Falha | Pacote `tidyverse` ausente |
+| `research-pipeline/TCC II GARCH.R` | OK | Falha | Pacote `tidyverse` ausente |
+| `research-pipeline/TCC II.R` | OK | Falha | Pacote `tidyverse` ausente |
+| `research-pipeline/TCC.descritiva.aprimorada.R` | OK | Falha | Pacote `GetBCBData` ausente |
+| `research-pipeline/TCC.descritiva.R` | OK | Falha | Pacote `GetBCBData` ausente |
+| `research-pipeline/Teste.R` | OK | Falha | `install.packages()` sem repositorio CRAN definido |
+| `research-pipeline/TCC/Dados/Estima.R` | OK | Falha | Pacote `rumidas` ausente |
+| `research-pipeline/TCC/Dados/TCC II Portfolios_V2.R` | OK | Falha | Pacote `tidyverse` ausente |
+| `research-pipeline/TCC/Dados/TCC II Portfolios.R` | OK | Falha | Pacote `tidyverse` ausente |
+| `research-pipeline/TCC/TCC II GARCH.R` | OK | Falha | Pacote `tidyverse` ausente |
+| `research-pipeline/TCC/TCC II.R` | OK | Falha | Pacote `tidyverse` ausente |
+| `research-pipeline/TCC/TCC.descritiva.aprimorada.R` | OK | Falha | Pacote `GetBCBData` ausente |
+| `research-pipeline/TCC/TCC.descritiva.R` | OK | Falha | Pacote `GetBCBData` ausente |
+| `research-pipeline/TCC/Teste.R` | OK | Falha | `install.packages()` sem repositorio CRAN definido |
 
 ## Problemas adicionais identificados por inspecao
 
-- Existem arvores duplicadas em `TCC/` e `TCC/TCC/`, com versoes que nao sao
+- Existem arvores duplicadas em `research-pipeline/` e `research-pipeline/TCC/`, com versoes que nao sao
   todas identicas. Isso dificulta determinar qual arquivo e a fonte principal.
 - `Dados/TCC II Portfolios_V4.R` contem os codigos incorretos
   `BTGLG11.SA` e `ABEV.SA` em um dos vetores, embora outro vetor do mesmo arquivo

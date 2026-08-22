@@ -2,7 +2,7 @@
 
 ## Source hierarchy
 
-1. `TCC/resultados_DCC-GARCH-walk-forward-sharpe-btc/` is the complete local analytical source of truth; the versioned `dashboard/data/parquet/` subset is its compact publication layer.
+1. `research-pipeline/resultados_DCC-GARCH-walk-forward-sharpe-btc/` is the complete local analytical source of truth; the versioned `dashboard/data/parquet/` subset is its compact publication layer.
 2. The published poster in `output/pdf/Pôster_SINAPE_final.pdf` defines the compact official narrative.
 3. `dashboard/portfolio_lab/data.py` reads, aligns and reconstructs those artifacts without changing them.
 4. `dashboard/portfolio_lab/optimizer.py` produces reference user-defined scenarios.

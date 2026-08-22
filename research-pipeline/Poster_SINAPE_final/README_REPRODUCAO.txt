@@ -1,10 +1,10 @@
 POSTER SINAPE - REPRODUCAO
 
 Fonte dos resultados:
-  TCC/resultados_DCC-GARCH-walk-forward-sharpe-btc/
+  research-pipeline/resultados_DCC-GARCH-walk-forward-sharpe-btc/
 
 Geracao das tabelas e da figura, a partir da raiz do repositorio:
-  Rscript TCC/GERAR-POSTER-SINAPE.R
+  Rscript research-pipeline/GERAR-POSTER-SINAPE.R
 
 Compilacao, dentro desta pasta:
   pdflatex --enable-installer -interaction=nonstopmode -file-line-error posterEbest.tex

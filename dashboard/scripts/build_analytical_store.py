@@ -6,7 +6,7 @@ from pathlib import Path
 
 import duckdb
 
-from portfolio_lab.data import RESULTS_DIR
+from portfolio_lab.data import REPO_ROOT, RESULTS_DIR
 
 SOURCE_FILES = (
     "universo_ativos.csv",
@@ -46,7 +46,10 @@ def main() -> int:
     parquet_dir = data_dir / "parquet"
     parquet_dir.mkdir(parents=True, exist_ok=True)
     database_path = data_dir / "portfolio_lab.duckdb"
-    manifest: dict[str, object] = {"source_directory": str(RESULTS_DIR), "files": {}}
+    manifest: dict[str, object] = {
+        "source_directory": RESULTS_DIR.relative_to(REPO_ROOT).as_posix(),
+        "files": {},
+    }
 
     with duckdb.connect(str(database_path)) as connection:
         for filename in SOURCE_FILES:
@@ -66,7 +69,7 @@ def main() -> int:
             manifest["files"][filename] = {
                 "sha256": sha256(source),
                 "rows": rows,
-                "parquet": str(destination.relative_to(dashboard_dir)),
+                "parquet": destination.relative_to(dashboard_dir).as_posix(),
             }
 
     (data_dir / "source_manifest.json").write_text(

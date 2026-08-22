@@ -17,10 +17,10 @@ if (.Platform$OS.type == "windows") {
 args <- commandArgs(trailingOnly = TRUE)
 repo_dir <- normalizePath(if (length(args) >= 1L) args[[1L]] else ".", mustWork = TRUE)
 results_dir <- normalizePath(
-  if (length(args) >= 2L) args[[2L]] else file.path(repo_dir, "TCC", "resultados_DCC-GARCH-walk-forward-sharpe-btc"),
+  if (length(args) >= 2L) args[[2L]] else file.path(repo_dir, "research-pipeline", "resultados_DCC-GARCH-walk-forward-sharpe-btc"),
   mustWork = TRUE
 )
-output_dir <- if (length(args) >= 3L) args[[3L]] else file.path(repo_dir, "TCC", "Poster_SINAPE_final", "gerados")
+output_dir <- if (length(args) >= 3L) args[[3L]] else file.path(repo_dir, "research-pipeline", "Poster_SINAPE_final", "gerados")
 dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
 
 models <- c("Markowitz", "DCC-GARCH", "aDCC-GJR-GARCH", "aDCC-EGARCH")

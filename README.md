@@ -111,11 +111,11 @@ The GitHub Actions workflow repeats these checks, rebuilds the static package, a
 
 ## Repository guide
 
-- `TCC/` — essential R analysis and poster sources.
+- `research-pipeline/` — essential R analysis, backtest outputs, and poster sources.
 - `dashboard/` — Python/Dash reference implementation, compact Parquet layer, locales, tests, and exporters.
 - `web/` — public React/TypeScript dashboard, Web Worker, WebAssembly optimizer, tests, and static data.
 - `docs/` — analytical, internationalization, deployment, and visual-design contracts.
-- `poster (PT-BR)/` — the single compiled poster PDF.
+- `poster (PT-BR)/` — the compiled Portuguese poster and its presentation note.
 
 ## Disclaimer
 

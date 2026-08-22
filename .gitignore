@@ -27,26 +27,26 @@ tmp_*.png
 /Logo_SINAPE_2026-1.png
 
 # Large and redundant analytical sources; compact Parquet is versioned instead
-TCC/resultados_*/
-TCC/Relatorio_LaTeX/
-TCC/Dados/
-TCC/TCC/
-TCC/Modelo Slides/
-TCC/Modelo_Latex_TCC/
-TCC/*.html
-TCC/*.pdf
-TCC/DCC-GARCH.R
-TCC/TCC II GARCH.R
-TCC/TCC II.R
-TCC/TCC.descritiva.R
-TCC/TCC.descritiva.aprimorada.R
-TCC/Teste.R
-TCC/RELATORIO_WALK_FORWARD.Rmd
-TCC/Poster_SINAPE_final/build*.txt
+research-pipeline/resultados_*/
+research-pipeline/Relatorio_LaTeX/
+research-pipeline/Dados/
+research-pipeline/TCC/
+research-pipeline/Modelo Slides/
+research-pipeline/Modelo_Latex_TCC/
+research-pipeline/*.html
+research-pipeline/*.pdf
+research-pipeline/DCC-GARCH.R
+research-pipeline/TCC II GARCH.R
+research-pipeline/TCC II.R
+research-pipeline/TCC.descritiva.R
+research-pipeline/TCC.descritiva.aprimorada.R
+research-pipeline/Teste.R
+research-pipeline/RELATORIO_WALK_FORWARD.Rmd
+research-pipeline/Poster_SINAPE_final/build*.txt
 *.pdf
 !poster (PT-BR)/
 !poster (PT-BR)/*.pdf
-!TCC/Poster_SINAPE_final/gerados/*.pdf
+!research-pipeline/Poster_SINAPE_final/gerados/*.pdf
 
 # LaTeX intermediates
 *.aux
@@ -59,4 +59,4 @@ TCC/Poster_SINAPE_final/build*.txt
 *.lot
 *.synctex.gz
 *.toc
-TCC/Poster_SINAPE_final/posterEbest.pdf
+research-pipeline/Poster_SINAPE_final/posterEbest.pdf
