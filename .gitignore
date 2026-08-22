@@ -1,0 +1,62 @@
+# Local environments and package caches
+.venv/
+**/.venv/
+node_modules/
+**/node_modules/
+*.egg-info/
+__pycache__/
+**/__pycache__/
+.pytest_cache/
+**/.pytest_cache/
+.ruff_cache/
+**/.ruff_cache/
+*.tsbuildinfo
+
+# Build, review, and runtime artifacts
+web/dist/
+dashboard/.cache/
+dashboard/artifacts/
+dashboard/data/*.duckdb
+tmp/
+output/
+*.log
+*.out
+*.pid
+*.zip
+tmp_*.png
+/Logo_SINAPE_2026-1.png
+
+# Large and redundant analytical sources; compact Parquet is versioned instead
+TCC/resultados_*/
+TCC/Relatorio_LaTeX/
+TCC/Dados/
+TCC/TCC/
+TCC/Modelo Slides/
+TCC/Modelo_Latex_TCC/
+TCC/*.html
+TCC/*.pdf
+TCC/DCC-GARCH.R
+TCC/TCC II GARCH.R
+TCC/TCC II.R
+TCC/TCC.descritiva.R
+TCC/TCC.descritiva.aprimorada.R
+TCC/Teste.R
+TCC/RELATORIO_WALK_FORWARD.Rmd
+TCC/Poster_SINAPE_final/build*.txt
+*.pdf
+!poster (PT-BR)/
+!poster (PT-BR)/*.pdf
+!TCC/Poster_SINAPE_final/gerados/*.pdf
+
+# LaTeX intermediates
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.idx
+*.lof
+*.lot
+*.synctex.gz
+*.toc
+TCC/Poster_SINAPE_final/posterEbest.pdf

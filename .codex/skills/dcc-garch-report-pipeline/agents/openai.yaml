@@ -1,0 +1,7 @@
+interface:
+  display_name: "DCC-GARCH Report Pipeline"
+  short_description: "Executa e valida o relatório DCC-GARCH"
+  default_prompt: "Use $dcc-garch-report-pipeline para executar e validar o backtest e o relatório LaTeX."
+
+policy:
+  allow_implicit_invocation: true

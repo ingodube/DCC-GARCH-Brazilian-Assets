@@ -1,0 +1,253 @@
+\documentclass{sciposter}
+
+\usepackage[brazil]{babel}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[dvipsnames,table]{xcolor}
+\usepackage[pdftex]{graphicx}
+\usepackage{amsmath,amssymb,multicol}
+\usepackage{natbib}
+\usepackage{comment}
+\usepackage{url}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage[explicit]{titlesec}
+
+% ---------------------------------------------------------
+% Cores
+% ---------------------------------------------------------
+\definecolor{azulEscuroUFBA}{RGB}{0,32,96}
+\definecolor{azulClaroCabecalho}{RGB}{225,230,250}
+
+% Aproveita a margem inferior do A0 sem reduzir fontes ou alterar o cabeçalho.
+\addtolength{\textheight}{5.5cm}
+
+% ---------------------------------------------------------
+% Evita hifenização excessiva no título
+% ---------------------------------------------------------
+\hyphenpenalty=10000
+\exhyphenpenalty=10000
+\emergencystretch=3em
+
+% ---------------------------------------------------------
+% Colunas centralizadas em tabelas
+% ---------------------------------------------------------
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+
+% ---------------------------------------------------------
+% Títulos numerados acima de tabelas e figuras
+% ---------------------------------------------------------
+\newcounter{postertable}
+\newcounter{posterfigure}
+\newcommand{\PosterTableTitle}[1]{%
+  \refstepcounter{postertable}%
+  \noindent{\small\textbf{Tabela \arabic{postertable}.} #1\par}%
+  \vspace{0.12cm}%
+}
+\newcommand{\PosterFigureTitle}[1]{%
+  \refstepcounter{posterfigure}%
+  \noindent{\small\textbf{Figura \arabic{posterfigure}.} #1\par}%
+  \vspace{0.12cm}%
+}
+
+% ---------------------------------------------------------
+% Caixas das seções
+% ---------------------------------------------------------
+\setlength{\fboxsep}{0.25cm}
+
+\titleformat{\section}
+  [block]
+  {\normalfont\Large\bfseries}
+  {}
+  {0pt}
+  {%
+    \colorbox{azulEscuroUFBA}{%
+      \parbox{\dimexpr\linewidth-2\fboxsep\relax}{%
+        \color{white}#1%
+      }%
+    }%
+  }
+
+\titlespacing*{\section}{0pt}{1.2ex plus .2ex minus .2ex}{0.8ex}
+
+% ---------------------------------------------------------
+% Cabeçalho manual do pôster
+% ---------------------------------------------------------
+\newcommand{\PosterHeader}{%
+\noindent
+\begin{minipage}{\textwidth}
+\centering
+
+\begin{tabular}{@{}C{0.15\textwidth}C{0.68\textwidth}C{0.15\textwidth}@{}}
+
+% Logo UFBA
+\raisebox{-0.50\height}{%
+  \includegraphics[height=5.2cm,keepaspectratio]{UFBA.png}
+}
+&
+% Título, autores e afiliações
+\begin{minipage}{\linewidth}
+\centering
+
+{\bfseries\fontsize{38}{42}\selectfont
+Otimização de Portfólios de Investimentos Utilizando Modelos DCC-GARCH
+\par}
+
+\vspace{0.45cm}
+
+{\Large
+Ingo Dube Souza${}^{1}$ Paulo Henrique Ferreira da Siva${}^{2}$ Paulo Canas Rodrigues${}^{2}$
+\par}
+
+\vspace{0.20cm}
+
+{\large\itshape
+${}^1$ Programa de Pós-Graduação em Estatística e Ciência de Dados (PGECD/UFBA); Estudos Econômicos (SENAI/CIMATEC), Salvador, Brasil.
+\par}
+
+{\large\itshape
+${}^2$ Departamento de Estatística, Universidade Federal da Bahia (UFBA), Salvador, Brasil.
+\par}
+
+\end{minipage}
+&
+% Logo SINAPE
+\raisebox{-0.50\height}{%
+  \includegraphics[width=\linewidth,keepaspectratio]{Logo_SINAPE_2026-1.png}
+}
+
+\end{tabular}
+
+\vspace{0.55cm}
+
+\colorbox{azulClaroCabecalho}{%
+  \parbox{\dimexpr\textwidth-2\fboxsep\relax}{%
+    \centering
+    \large
+     26º Simpósio Nacional de Probabilidade e Estatística, Gramado, Rio Grande do Sul
+  }%
+}
+
+\end{minipage}
+
+\vspace{1.0cm}
+}
+
+\begin{document}
+
+\PosterHeader
+
+\noindent
+\begin{minipage}[t]{0.485\textwidth}
+\vspace{0pt}
+
+\section{Introdução e objetivo}
+
+A teoria clássica do portfólio de \citet{markowitz1952portfolio} visa a maximizar o retorno esperado de uma carteira para um determinado nível de volatilidade aceitável. Essa teoria considera estruturas de variâncias e covariâncias como fixas, entretanto, modelos GARCH (\textit{Generalized Autoregressive Conditional Heteroskedasticity}) e as variantes GJR-GARCH e EGARCH modelam a volatilidade condicional e assimetrias dos choques ao longo do tempo \citep{bollerslev1986generalized,glosten1993relation,nelson1991conditional}. Da mesma forma, a correlação dinâmica dos retornos de ativos pode ser obtida pelo DCC  (\textit{Dynamic Conditional Correlation}), tendo também uma extensão assimétrica \citep{engle2002dynamic,cappiello2006asymmetric}. Desse modo, o objetivo deste trabalho é comparar três abordagens distintas da classe DCC-GARCH em relação a Markowitz na construção de portfólios de maior rentabilidade acumulada líquida e volatilidade controlada, melhorando a relação risco-retorno. As carteiras maximizam Sharpe sobre o CDI \citep{sharpe1966}, com pesos fixos durante o ano de 2025.
+
+\section{Dados}
+
+\textbf{41 ativos selecionados:} ações, fundos imobiliários (FIIs), ETFs de renda fixa, câmbio e Bitcoin. Foram utilizados preços ajustados, retornos logarítmicos na estimação e retornos simples na avaliação. A janela é expansiva desde 02/01/2020 e termina sempre no pregão anterior à aplicação, evitando \textit{look-ahead}.
+
+O teste abrange 249 retornos entre 02/01 e 30/12/2025. O Bitcoin em reais é uma exposição sintética construída por
+\[
+P_{BTC,BRL,t}=P_{BTC,USD,t}\times PTAX_t,
+\]
+com \textit{candle} da Coinbase encerrado até 17h e calendário alinhado aos pregões brasileiros. Essa construção incorpora simultaneamente o risco do criptoativo e a variação cambial.
+
+\section{Materiais e métodos}
+\begingroup\small
+
+Markowitz emprega a covariância amostral $\widehat{\boldsymbol{\Sigma}}$ da janela expansiva. Nos modelos condicionais, $\textbf{z}_t=\boldsymbol{\varepsilon}_t/\sqrt{\textbf{h}_t}$ representa o vetor de resíduos padronizados. As três marginais GARCH$(1,1)$ são
+\[
+\begin{aligned}
+\text{sGARCH:}\quad h_{i,t}&=\omega_i+\alpha_i\varepsilon_{i,t-1}^2+\beta_i h_{i,t-1},\\
+\text{GJR:}\quad h_{i,t}&=\omega_i+(\alpha_i+\gamma_i I_{i,t-1}^{-})\varepsilon_{i,t-1}^2+\beta_i h_{i,t-1},\\
+\text{EGARCH:}\quad \log h_{i,t}&=\omega_i+\beta_i\log h_{i,t-1}
++\alpha_i(|z_{i,t-1}|-E|z_i|)+\gamma_i z_{i,t-1},
+\end{aligned}
+\]
+em que $I_{i,t-1}^{-}=1$ quando $\varepsilon_{i,t-1}<0$. Para $\textbf{D}_t=\operatorname{diag}(\sqrt{h_{1,t}},\ldots,\sqrt{h_{N,t}})$, a matriz de risco condicional é $\textbf{H}_t=\textbf{D}_t\textbf{R}_t\textbf{D}_t$.
+
+A correlação dinâmica DCC$(1,1)$ de \citet{engle2002dynamic} segue
+\[
+\textbf{Q}_t=(1-a-b)\overline{\textbf{Q}}+a\textbf{z}_{t-1}\textbf{z}_{t-1}^{\top}+b\textbf{Q}_{t-1}.
+\]
+No aDCC$(1,1)$ \citep{cappiello2006asymmetric}, com $\textbf{n}_t=\min(\textbf{z}_t,0)$, acrescenta-se a assimetria:
+\[
+\textbf{Q}_t=(1-a-b)\overline{\textbf{Q}}-g\overline{\textbf{N}}+a\textbf{z}_{t-1}\textbf{z}_{t-1}^{\top}
++b\textbf{Q}_{t-1}+g\textbf{n}_{t-1}\textbf{n}_{t-1}^{\top}.
+\]
+Em ambos, $\textbf{R}_t=\operatorname{diag}(\textbf{Q}_t)^{-1/2}\textbf{Q}_t\operatorname{diag}(\textbf{Q}_t)^{-1/2}$.
+
+O DCC-GARCH combina sGARCH, marginais normais, DCC e normal multivariada. O aDCC-GJR-GARCH usa GJR-GARCH, marginais \textit{skewed} Student-$t$, aDCC e $t$ multivariada; o aDCC-EGARCH usa EGARCH, Student-$t$, aDCC e $t$ multivariada \citep{glosten1993relation,nelson1991conditional}. ETFs de renda fixa de baixa variação utilizam distribuição normal e \textit{variance targeting}. Nesse procedimento, o intercepto da equação de variância é fixado a partir da variância amostral de longo prazo, reduzindo o número de parâmetros livres e favorecendo a estabilidade numérica.
+
+Para o horizonte estático de $h$ pregões, as previsões são agregadas por
+\[
+\boldsymbol{\Sigma}_t^{(h)}=\frac{252}{h}\sum_{k=1}^{h}\textbf{H}_{t+k\mid t}.
+\]
+Em cada estimação, retornos esperados seguem Black-Litterman \citep{blacklitterman1992} no perfil moderado ponderado por liquidez.
+
+Para pesos $\textbf{w}$, retorno esperado $\boldsymbol{\mu}$, CDI $r_f$, custo esperado $c$ e covariância $\boldsymbol{\Sigma}$, resolve-se
+\[
+\max_{\textbf{w}}\quad
+\frac{\textbf{w}^\top\boldsymbol{\mu}-r_f-c(\textbf{w},\textbf{w}^{-})}
+{\sqrt{\textbf{w}^\top\boldsymbol{\Sigma}\textbf{w}}},
+\]
+sujeito a $\sum_i w_i=1$, $w_i\geq0$, teto de 25\% por ativo e limites por classe, restrições que também reduzem a sensibilidade ao erro de estimação \citep{jagannathan2003risk}. Custos incluem operação e meio \textit{spread}, cobrados na alocação inicial. Todas as métricas são líquidas e anualizadas em 252 pregões; Sharpe e Sortino usam o CDI como referência \citep{sharpe1966}.
+
+Os pesos estimados em 31/12/2024 são aplicados em 02/01/2025 e mantidos até o fim do teste, sem rebalanceamento. CDI e IPCA+6\% a.a. são apenas \textit{benchmarks} patrimoniais; a interpolação do índice de preços não é usada para estimar volatilidade ou Sharpe.
+\endgroup
+
+\PosterTableTitle{Pesos da alocação estática principal em 2 de janeiro de 2025.}
+\input{gerados/tabela_pesos_estaticos.tex}
+{\scriptsize\textit{Nota 1:} ITUB3, BRCO11, IRFM11, ABCB4 e KNRI11 foram omitidos por apresentarem alocação igual a zero nas quatro metodologias. Valores arredondados para duas casas decimais.\par
+\textit{Nota 2:} Pesos-alvo em percentual: máximo Sharpe líquido sobre CDI, Black-Litterman moderado por liquidez, teto de 25\%, limites por classe e custo-base.}
+
+\end{minipage}\hfill
+\begin{minipage}[t]{0.485\textwidth}
+\vspace{0pt}
+
+\section{Resultados e discussão}
+
+\PosterTableTitle{Desempenho líquido da alocação estática em 2025.}
+\input{gerados/tabela_metricas_estaticas.tex}
+
+\input{gerados/destaques_resultados.tex}
+
+\vspace{0.35cm}
+\PosterFigureTitle{Rentabilidade acumulada líquida da alocação estática em 2025.}
+\begin{center}
+\includegraphics[width=0.99\linewidth]{gerados/curvas_patrimoniais_estaticas.pdf}
+\end{center}
+\vspace{-0.10cm}
+\PosterTableTitle{Risco previsto, risco realizado e concentração da alocação estática.}
+\input{gerados/tabela_risco_concentracao.tex}
+\vspace{-0.20cm}
+\input{gerados/nota_solvers_estaticos.tex}
+
+\vspace{0.22cm}
+\input{gerados/destaques_risco_concentracao.tex}
+
+\vspace{0.30cm}
+\PosterFigureTitle{Composição da alocação estática por classe de ativo em 2 de janeiro de 2025.}
+\begin{center}
+\includegraphics[width=0.99\linewidth]{gerados/composicao_classes_estatica.pdf}
+\end{center}
+\vspace{-0.15cm}
+
+\section{Conclusões}
+
+No cenário estático de 2025, as três carteiras baseadas em covariâncias dinâmicas apresentaram retornos líquidos anualizados entre 23,04\% e 23,81\%, acima dos 22,64\% de Markowitz, e razões de Sharpe entre 0,67 e 0,68, contra 0,63 do modelo amostral. Embora o resultado indique vantagem para o uso de estruturas dinâmicas de variâncias e covariâncias, as diferenças são pequenas e não demonstram superioridade estrutural em outros períodos ou configurações.
+
+A interpretação está condicionada à alocação estática, sem rebalanceamento durante 2025, ao teto de 25\% por ativo, aos limites por classe e ao único ano de teste, fatores que restringem a diferenciação dos pesos entre estimadores. Trabalhos futuros devem comparar rebalanceamentos trimestrais e mensais, limites por classe alternativos ou ausentes e horizontes de teste mais longos, incluindo custos de transação, para verificar se a vantagem observada persiste.
+
+{\footnotesize
+\bibliographystyle{natbib}
+\bibliography{referencias}
+}
+
+\end{minipage}
+
+\end{document}
