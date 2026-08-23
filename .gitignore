@@ -14,6 +14,8 @@ __pycache__/
 
 # Build, review, and runtime artifacts
 web/dist/
+web/playwright-report/
+web/test-results/
 dashboard/.cache/
 dashboard/artifacts/
 dashboard/data/*.duckdb

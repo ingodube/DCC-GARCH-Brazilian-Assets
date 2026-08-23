@@ -57,6 +57,15 @@ jobs:
           npm run typecheck
           npm run verify:dash-touch
           npm run build
+      - name: Install Chromium for gesture regression
+        working-directory: web
+        run: npx playwright install --with-deps chromium
+      - name: Test real multi-touch gestures
+        working-directory: web
+        run: |
+          python ../dashboard/app.py > ../dashboard-touch-test.log 2>&1 &
+          for attempt in {1..30}; do curl --fail --silent http://127.0.0.1:8050/ > /dev/null && break; sleep 1; done
+          TEST_DASH_TOUCH=1 npm run test:e2e
       - name: Configure GitHub Pages
         if: github.event_name != 'pull_request'
         uses: actions/configure-pages@v5

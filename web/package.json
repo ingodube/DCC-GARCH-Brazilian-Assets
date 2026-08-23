@@ -7,11 +7,13 @@
     "dev": "vite",
     "prebuild": "npm run build:dash-touch",
     "build": "tsc -b && vite build",
+    "preview": "vite preview",
     "build:dash-touch": "vite build --config vite.dash-touch.config.ts",
     "verify:dash-touch": "npm run build:dash-touch && git diff --exit-code -- ../dashboard/assets/touch-zoom.js",
     "typecheck": "tsc -b --pretty false",
     "lint": "eslint .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@types/plotly.js": "^3.0.8",
@@ -28,6 +30,7 @@
     "@types/node": "^24.3.0",
     "@types/react": "^19.1.12",
     "@types/react-dom": "^19.1.9",
+    "@playwright/test": "^1.62.1",
     "@types/react-plotly.js": "^2.6.3",
     "@vitejs/plugin-react": "^5.0.2",
     "eslint": "^9.34.0",

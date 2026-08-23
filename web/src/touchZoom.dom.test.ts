@@ -14,11 +14,32 @@ class TestPointerEvent extends MouseEvent {
   }
 }
 
+interface TestTouchPoint {
+  identifier: number;
+  clientX: number;
+  clientY: number;
+}
+
+function dispatchTouch(
+  container: HTMLElement,
+  type: "touchstart" | "touchmove" | "touchend" | "touchcancel",
+  touches: TestTouchPoint[],
+  changedTouches: TestTouchPoint[] = touches,
+): Event {
+  const event = new Event(type, { bubbles: true, cancelable: true });
+  Object.defineProperties(event, {
+    touches: { value: touches },
+    changedTouches: { value: changedTouches },
+  });
+  container.dispatchEvent(event);
+  return event;
+}
+
 const bounds: ZoomBounds = {
   x: { min: 0, max: 100 }, y: { min: 0, max: 100 }, xMinSpan: 1, yMinSpan: 1,
 };
 
-describe("attachPinchZoom", () => {
+describe("attachTouchInteractions", () => {
   let animationCallback: FrameRequestCallback | null;
 
   beforeEach(() => {
@@ -48,7 +69,37 @@ describe("attachPinchZoom", () => {
     detach();
   });
 
-  it("changes both axes only after a two-finger movement", () => {
+  it("uses Touch Events for a two-finger pinch when Pointer Events are also supported", () => {
+    const container = document.createElement("div");
+    const applyRanges = vi.fn();
+    const detach = attachTouchInteractions({
+      container,
+      bounds,
+      getRanges: () => ({ x: bounds.x, y: bounds.y }),
+      plotArea: () => ({ left: 0, top: 0, width: 100, height: 100 }),
+      applyRanges,
+      setDragMode: vi.fn(),
+    });
+    const start = [
+      { identifier: 1, clientX: 25, clientY: 50 },
+      { identifier: 2, clientX: 75, clientY: 50 },
+    ];
+    const touchStart = dispatchTouch(container, "touchstart", start);
+    const touchMove = dispatchTouch(container, "touchmove", [
+      { identifier: 1, clientX: 0, clientY: 50 },
+      { identifier: 2, clientX: 100, clientY: 50 },
+    ]);
+    animationCallback?.(0);
+    expect(touchStart.defaultPrevented).toBe(true);
+    expect(touchMove.defaultPrevented).toBe(true);
+    expect(applyRanges).toHaveBeenCalledTimes(1);
+    const ranges = applyRanges.mock.calls[0][0];
+    expect(ranges.x.max - ranges.x.min).toBeLessThan(100);
+    expect(ranges.y.max - ranges.y.min).toBeLessThan(100);
+    detach();
+  });
+
+  it("does not apply duplicate Pointer Event updates during a Touch Event pinch", () => {
     const container = document.createElement("div");
     const applyRanges = vi.fn();
     const detach = attachTouchInteractions({
@@ -61,12 +112,45 @@ describe("attachPinchZoom", () => {
     });
     container.dispatchEvent(new TestPointerEvent("pointerdown", { pointerId: 1, pointerType: "touch", clientX: 25, clientY: 50, bubbles: true }));
     container.dispatchEvent(new TestPointerEvent("pointerdown", { pointerId: 2, pointerType: "touch", clientX: 75, clientY: 50, bubbles: true }));
+    dispatchTouch(container, "touchstart", [
+      { identifier: 1, clientX: 25, clientY: 50 },
+      { identifier: 2, clientX: 75, clientY: 50 },
+    ]);
     container.dispatchEvent(new TestPointerEvent("pointermove", { pointerId: 1, pointerType: "touch", clientX: 0, clientY: 50, bubbles: true, cancelable: true }));
+    dispatchTouch(container, "touchmove", [
+      { identifier: 1, clientX: 0, clientY: 50 },
+      { identifier: 2, clientX: 100, clientY: 50 },
+    ]);
     animationCallback?.(0);
     expect(applyRanges).toHaveBeenCalledTimes(1);
-    const ranges = applyRanges.mock.calls[0][0];
-    expect(ranges.x.max - ranges.x.min).toBeLessThan(100);
-    expect(ranges.y.max - ranges.y.min).toBeLessThan(100);
+    detach();
+  });
+
+  it("keeps the Touch Event pinch alive after the browser cancels Pointer Events", () => {
+    const container = document.createElement("div");
+    const applyRanges = vi.fn();
+    const detach = attachTouchInteractions({
+      container,
+      bounds,
+      getRanges: () => ({ x: bounds.x, y: bounds.y }),
+      plotArea: () => ({ left: 0, top: 0, width: 100, height: 100 }),
+      applyRanges,
+      setDragMode: vi.fn(),
+    });
+    container.dispatchEvent(new TestPointerEvent("pointerdown", { pointerId: 1, pointerType: "touch", clientX: 25, clientY: 50, bubbles: true }));
+    container.dispatchEvent(new TestPointerEvent("pointerdown", { pointerId: 2, pointerType: "touch", clientX: 75, clientY: 50, bubbles: true }));
+    dispatchTouch(container, "touchstart", [
+      { identifier: 1, clientX: 25, clientY: 50 },
+      { identifier: 2, clientX: 75, clientY: 50 },
+    ]);
+    container.dispatchEvent(new TestPointerEvent("pointercancel", { pointerId: 1, pointerType: "touch", clientX: 25, clientY: 50, bubbles: true }));
+    container.dispatchEvent(new TestPointerEvent("pointercancel", { pointerId: 2, pointerType: "touch", clientX: 75, clientY: 50, bubbles: true }));
+    dispatchTouch(container, "touchmove", [
+      { identifier: 1, clientX: 0, clientY: 50 },
+      { identifier: 2, clientX: 100, clientY: 50 },
+    ]);
+    animationCallback?.(0);
+    expect(applyRanges).toHaveBeenCalledTimes(1);
     detach();
   });
 
@@ -152,7 +236,14 @@ describe("attachPinchZoom", () => {
     });
     container.dispatchEvent(new TestPointerEvent("pointerdown", { pointerId: 1, pointerType: "touch", clientX: 30, clientY: 50, bubbles: true }));
     container.dispatchEvent(new TestPointerEvent("pointerdown", { pointerId: 2, pointerType: "touch", clientX: 70, clientY: 50, bubbles: true }));
+    dispatchTouch(container, "touchstart", [
+      { identifier: 1, clientX: 30, clientY: 50 },
+      { identifier: 2, clientX: 70, clientY: 50 },
+    ]);
+    dispatchTouch(container, "touchend", [{ identifier: 1, clientX: 30, clientY: 50 }], [{ identifier: 2, clientX: 70, clientY: 50 }]);
     container.dispatchEvent(new TestPointerEvent("pointerup", { pointerId: 2, pointerType: "touch", clientX: 70, clientY: 50, bubbles: true }));
+    container.dispatchEvent(new TestPointerEvent("pointermove", { pointerId: 1, pointerType: "touch", clientX: 10, clientY: 50, bubbles: true, cancelable: true }));
+    dispatchTouch(container, "touchend", [], [{ identifier: 1, clientX: 10, clientY: 50 }]);
     container.dispatchEvent(new TestPointerEvent("pointerup", { pointerId: 1, pointerType: "touch", clientX: 30, clientY: 50, bubbles: true }));
     animationCallback?.(0);
     expect(inspectAt).not.toHaveBeenCalled();

@@ -264,6 +264,7 @@ export function attachTouchInteractions(options: PinchZoomOptions): () => void {
   let singleStartRanges: Pick<ZoomBounds, "x" | "y"> | null = null;
   let singleDirection: "pending" | "horizontal" | "vertical" | null = null;
   let gestureHadMultiplePointers = false;
+  let touchPinchActive = false;
   const interactionMode = options.interactionMode ?? "pinch";
 
   const setDragMode = (enabled: boolean) => {
@@ -349,23 +350,19 @@ export function attachTouchInteractions(options: PinchZoomOptions): () => void {
     if (activePointers.size === 2) {
       gestureHadMultiplePointers = true;
       resetSingle();
-      begin([...activePointers.values()]);
     }
   };
   const pointerMove = (event: PointerEvent) => {
     if (!activePointers.has(event.pointerId)) return;
     activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    if (activePointers.size >= 2 && startFrame) {
-      event.preventDefault();
-      schedulePinch(frameFromPointers([...activePointers.values()].slice(0, 2)));
-    } else if (interactionMode === "time-series" && event.pointerId === singlePointerId) {
+    if (activePointers.size < 2 && interactionMode === "time-series" && event.pointerId === singlePointerId) {
       moveSingle(event, { x: event.clientX, y: event.clientY });
     }
   };
   const pointerEnd = (event: PointerEvent) => {
     if (event.pointerId === singlePointerId) finishSingle({ x: event.clientX, y: event.clientY });
     activePointers.delete(event.pointerId);
-    if (activePointers.size < 2) {
+    if (!touchPinchActive && activePointers.size < 2) {
       startFrame = null;
       startRanges = null;
       pendingFrame = null;
@@ -378,39 +375,33 @@ export function attachTouchInteractions(options: PinchZoomOptions): () => void {
   let fallbackSingleDirection: "pending" | "horizontal" | "vertical" | null = null;
   const touchPoints = (event: TouchEvent): ScreenPoint[] => [...event.touches].map((touch) => ({ x: touch.clientX, y: touch.clientY }));
   const touchStart = (event: TouchEvent) => {
-    if (supportsPointerEvents) {
-      if (event.touches.length < 2) return;
-      event.stopPropagation();
-      event.preventDefault();
-      return;
-    }
     setDragMode(false);
-    if (event.touches.length === 1 && interactionMode === "time-series") {
-      fallbackSingleStart = touchPoints(event)[0];
-      fallbackSingleRanges = options.getRanges();
-      fallbackSingleDirection = "pending";
-    } else if (event.touches.length >= 2) {
+    if (event.touches.length >= 2) {
       event.stopPropagation();
       event.preventDefault();
+      touchPinchActive = true;
+      gestureHadMultiplePointers = true;
+      resetSingle();
       fallbackSingleStart = null;
       fallbackSingleRanges = null;
       fallbackSingleDirection = null;
-      startFrame = frameFromPointers(touchPoints(event).slice(0, 2));
-      startRanges = options.getRanges();
+      begin(touchPoints(event));
+      return;
+    }
+    if (!supportsPointerEvents && event.touches.length === 1 && interactionMode === "time-series") {
+      fallbackSingleStart = touchPoints(event)[0];
+      fallbackSingleRanges = options.getRanges();
+      fallbackSingleDirection = "pending";
     }
   };
   const touchMove = (event: TouchEvent) => {
-    if (supportsPointerEvents) {
-      if (event.touches.length < 2) return;
-      event.stopPropagation();
-      event.preventDefault();
-      return;
-    }
-    if (event.touches.length >= 2 && startFrame && startRanges) {
+    if (touchPinchActive && event.touches.length >= 2 && startFrame && startRanges) {
       event.stopPropagation();
       event.preventDefault();
       schedulePinch(frameFromPointers(touchPoints(event).slice(0, 2)));
-    } else if (event.touches.length === 1 && fallbackSingleStart && fallbackSingleRanges) {
+      return;
+    }
+    if (!supportsPointerEvents && event.touches.length === 1 && fallbackSingleStart && fallbackSingleRanges) {
       const point = touchPoints(event)[0];
       const dx = point.x - fallbackSingleStart.x;
       const dy = point.y - fallbackSingleStart.y;
@@ -427,6 +418,18 @@ export function attachTouchInteractions(options: PinchZoomOptions): () => void {
     }
   };
   const touchEnd = (event: TouchEvent) => {
+    if (touchPinchActive && event.touches.length < 2) {
+      touchPinchActive = false;
+      startFrame = null;
+      startRanges = null;
+      pendingFrame = null;
+      fallbackSingleStart = null;
+      fallbackSingleRanges = null;
+      fallbackSingleDirection = null;
+      resetSingle();
+      if (event.touches.length === 0) gestureHadMultiplePointers = false;
+      return;
+    }
     if (!supportsPointerEvents && event.touches.length === 0 && fallbackSingleStart) {
       const touch = event.changedTouches[0];
       const point = touch ? { x: touch.clientX, y: touch.clientY } : fallbackSingleStart;
