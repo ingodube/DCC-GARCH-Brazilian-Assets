@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from urllib.parse import parse_qs
 
@@ -127,12 +128,49 @@ def mean_options(language: str) -> list[dict[str, str]]:
     return [{"label": tr(language, f"mean.{mean_id}.label"), "value": mean_id} for mean_id in data.available_means()]
 
 
-def graph(figure: go.Figure, label: str) -> html.Div:
+def graph(
+    figure: go.Figure,
+    label: str,
+    language: str | None = None,
+    graph_id: str | None = None,
+    revision: str | None = None,
+) -> html.Div:
+    config = {"displayModeBar": False, "responsive": True, "showTips": False}
+    if graph_id is None:
+        return html.Div(dcc.Graph(figure=figure, config=config), className="figure-block", role="img", **{"aria-label": label})
+    if language is None or revision is None:
+        raise ValueError("Interactive graphs require language and revision")
+    bounds = (figure.layout.meta or {}).get("touch_zoom")
+    if not bounds:
+        raise ValueError(f"Interactive graph {graph_id} has no touch-zoom bounds")
+    figure.update_layout(uirevision=revision, dragmode="zoom")
     return html.Div(
-        dcc.Graph(figure=figure, config={"displayModeBar": False, "responsive": True}),
-        className="figure-block",
-        role="img",
-        **{"aria-label": label},
+        [
+            html.Div(
+                html.Button(
+                    tr(language, "chart.reset_zoom"),
+                    className="zoom-reset",
+                    disabled=True,
+                    tabIndex=-1,
+                    **{"aria-label": tr(language, "chart.reset_zoom_accessible")},
+                ),
+                className="zoom-toolbar",
+            ),
+            dcc.Graph(
+                id=graph_id,
+                figure=figure,
+                config={**config, "doubleClick": "reset", "scrollZoom": False},
+            ),
+            html.Span(tr(language, "chart.pinch_instruction"), className="sr-only"),
+        ],
+        className="figure-block interactive-plot",
+        role="group",
+        **{
+            "aria-label": label,
+            "data-chart-id": graph_id,
+            "data-zoom-revision": revision,
+            "data-zoom-bounds": json.dumps(bounds, separators=(",", ":")),
+        },
     )
 
 
@@ -273,6 +311,9 @@ def overview_page(language: str, family_payload: dict) -> html.Section:
             graph(
                 wealth_figure(family_daily, language),
                 tr(language, "overview.wealth_title"),
+                language,
+                "wealth-chart",
+                family_payload["family_id"],
             ),
             html.P(tr(language, "scenario.compare_note"), className="method-note"),
         ],
@@ -306,7 +347,13 @@ def performance_page(language: str, family_payload: dict) -> html.Section:
     return html.Section(
         [
             html.H1(tr(language, "performance.title")),
-            graph(performance_scatter(metrics_by_model, language), tr(language, "performance.scatter_title")),
+            graph(
+                performance_scatter(metrics_by_model, language),
+                tr(language, "performance.scatter_title"),
+                language,
+                "performance-chart",
+                family_payload["family_id"],
+            ),
             html.H2(tr(language, "performance.table_title")),
             simple_table(
                 [tr(language, "table.method"), *[tr(language, item[0]) for item in metric_keys]],
@@ -419,6 +466,9 @@ def risk_page(language: str, family_payload: dict) -> html.Section:
                             language,
                         ),
                         f"{tr(language, 'risk.predicted_vs_realized')} — {model}",
+                        language,
+                        f"risk-chart-{model.lower().replace(' ', '-').replace('_', '-')}",
+                        family_payload["family_id"],
                     )
                     for model in data.PRIMARY_MODELS
                 ],

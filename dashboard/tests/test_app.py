@@ -1,4 +1,5 @@
 import importlib
+import json
 
 
 def walk_components(component):
@@ -116,3 +117,48 @@ def test_allocation_and_risk_have_one_localized_shared_legend():
             assert swatch_style["width"] == "10px"
             assert swatch_style["height"] == "10px"
             assert swatch_style["marginRight"] == "7px"
+
+
+def test_cartesian_graphs_have_touch_zoom_and_doughnuts_do_not():
+    dashboard = importlib.import_module("app")
+    family = dashboard.run_scenario_family(dashboard.default_request()).to_payload()
+    overview = dashboard.render_page("en", "overview", family)
+    performance = dashboard.render_page("pt-BR", "performance", family)
+    allocation = dashboard.render_page("en", "allocation", family)
+    risk = dashboard.render_page("pt-BR", "risk", family)
+
+    assert len(components_by_class(overview, "interactive-plot")) == 1
+    assert len(components_by_class(performance, "interactive-plot")) == 1
+    assert len(components_by_class(allocation, "interactive-plot")) == 0
+    assert len(components_by_class(risk, "interactive-plot")) == 4
+    for wrapper in components_by_class(risk, "interactive-plot"):
+        risk_bounds = json.loads(wrapper.to_plotly_json()["props"]["data-zoom-bounds"])
+        assert risk_bounds["xKind"] == "category"
+        assert risk_bounds["xMinSpan"] == 1
+
+    for rendered, expected_label in ((overview, "Reset zoom"), (performance, "Redefinir zoom")):
+        wrapper = components_by_class(rendered, "interactive-plot")[0]
+        props = wrapper.to_plotly_json()["props"]
+        bounds = json.loads(props["data-zoom-bounds"])
+        assert props["data-zoom-revision"] == family["family_id"]
+        assert bounds["x"]["max"] > bounds["x"]["min"]
+        assert bounds["y"]["max"] > bounds["y"]["min"]
+        if bounds["xKind"] == "date":
+            assert bounds["x"]["min"] > 1_500_000_000_000
+        button = components_by_class(wrapper, "zoom-reset")[0]
+        assert visible_text(button) == expected_label
+        assert button.disabled is True
+        graph_component = component_by_id(wrapper, props["data-chart-id"])
+        assert graph_component.config["doubleClick"] == "reset"
+        assert graph_component.config["scrollZoom"] is False
+        assert graph_component.figure.layout.uirevision == family["family_id"]
+
+
+def test_language_change_keeps_the_same_touch_zoom_revision():
+    dashboard = importlib.import_module("app")
+    family = dashboard.run_scenario_family(dashboard.default_request()).to_payload()
+    english = components_by_class(dashboard.render_page("en", "overview", family), "interactive-plot")[0]
+    portuguese = components_by_class(dashboard.render_page("pt-BR", "overview", family), "interactive-plot")[0]
+    assert english.to_plotly_json()["props"]["data-zoom-revision"] == portuguese.to_plotly_json()["props"][
+        "data-zoom-revision"
+    ]

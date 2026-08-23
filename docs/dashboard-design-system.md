@@ -19,6 +19,9 @@ The interface uses a warm-white canvas, navy/graphite typography and teal analyt
 - Present class allocation and risk as responsive four-method small multiples: 2×2 on desktop and one column on mobile. Use doughnuts for the latest class allocation and paired bars for predicted versus realized volatility. Render one shared legend after the complete grid, never inside an individual panel. Allocation legends use a deterministic 3×2 grid on desktop/tablet and 2×3 at 480 px or below; risk legends keep two centered items. Each legend item must remain a separate readable block, with a 10×10 px inline swatch fallback, even while an older external stylesheet is temporarily cached.
 - Pair each scenario-setting and class label with a conventional information icon. Its tooltip must open on hover and keyboard focus, use justified readable prose, and become a fixed inset panel on narrow screens so it cannot be clipped by the scenario column.
 - Apply justified alignment and automatic hyphenation only to explanatory prose, narratives, notes and tooltips. Preserve functional alignment for titles, navigation, labels and numeric cells.
+- On touchscreens, a single finger must scroll the page without changing a chart range. Cartesian charts use a two-finger pinch on both axes, anchored at the gesture center, with two-finger translation for repositioning. Doughnuts do not zoom.
+- Keep the Plotly modebar hidden. Show a plain, localized reset-zoom control only after a range changes, with a stable 44×44 px touch target and no layout shift. Preserve the range across locale changes, but reset it for a new scenario or when leaving the analytical page.
+- Keep browser zoom enabled globally. Restrict `touch-action: pan-y` to interactive chart surfaces and intercept only two-touch gestures.
 
 ## Regression matrix
 
@@ -29,5 +32,7 @@ The interface uses a warm-white canvas, navy/graphite typography and teal analyt
 | Infeasible capacity | en, pt-BR | 1440×900, 390×844 |
 
 Repeat representative desktop and mobile checks at 125% and 150% zoom. Fail review for exposed translation keys, horizontal page overflow, clipped controls, overlapping labels, truncated table headers without scroll access, focus loss, scenario reset during locale change or inaccessible tooltips.
+
+For touch changes, additionally capture the normal and zoomed states at 768×1024 and 390×844. Verify a one-finger page scroll, pinch-in, pinch-out, two-finger repositioning, localized reset control, locale persistence, page-exit reset and tooltip alignment on Android Chrome and iOS Safari.
 
 Store review artifacts under `dashboard/artifacts/`; the folder is intentionally excluded from source control. Visual baselines are evidence, not automatic approval, and must be reviewed before replacement.

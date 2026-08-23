@@ -38,6 +38,8 @@ Use o pipeline existente como fonte única dos números do relatório. Preserve 
 12. Na publicação estática, gere `web/public/data/` somente com `dashboard/scripts/export_web_data.py`, valide o manifesto e execute `dashboard/scripts/verify_web_parity.py`. O site deve carregar JavaScript, dados, Plotly e SCS/WASM apenas da própria origem do GitHub Pages; não introduza CDN, API em tempo de uso, backend ou serviço sujeito a cobrança.
 13. Trate `web/src/scs-problem.ts` como a formulação cônica compartilhada. O worker deve preservar a família anterior até que os quatro métodos resolvam e validem; idioma permanece fora da chave do cache.
 14. Para liberar o GitHub Pages, execute `npm run lint`, `npm test`, `npm run typecheck` e `npm run build` em `web/`, além dos gates Python. Inspecione a URL de produção, o console, downloads, persistência de idioma e requisições de rede.
+15. Em gráficos cartesianos touchscreen, preserve rolagem de página com um dedo e use somente pinça de dois dedos para alterar os dois eixos. O núcleo TypeScript compartilhado deve gerar o adaptador em `dashboard/assets/touch-zoom.js`; execute `npm run verify:dash-touch` para impedir divergência. Preserve zoom ao trocar idioma, redefina-o ao trocar de página ou família analítica e mantenha rosquinhas sem zoom.
+16. Para alterações de gestos, teste expansão, compressão, translação com dois dedos, restauração e limites de escala. Faça inspeção real em Android Chrome e iOS Safari, além da regressão visual bilíngue mobile, porque emulação de viewport isolada não comprova multitoque.
 
 ## Pôster SINAPE
 

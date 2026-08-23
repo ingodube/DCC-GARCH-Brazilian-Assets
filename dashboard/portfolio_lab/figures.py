@@ -30,6 +30,68 @@ CLASS_COLORS = {
 }
 
 
+def _numeric_bounds(
+    values: np.ndarray | list[float], padding: float = 0.06, include_zero: bool = False, minimum_span: float = 1e-6
+) -> tuple[float, float]:
+    finite = np.asarray(values, dtype=float)
+    finite = finite[np.isfinite(finite)]
+    minimum = float(finite.min()) if finite.size else 0.0
+    maximum = float(finite.max()) if finite.size else 1.0
+    if include_zero:
+        minimum = min(minimum, 0.0)
+        maximum = max(maximum, 0.0)
+    raw_span = maximum - minimum
+    span = max(raw_span, minimum_span)
+    if raw_span < minimum_span:
+        midpoint = (minimum + maximum) / 2
+        minimum, maximum = midpoint - span / 2, midpoint + span / 2
+    return minimum - span * padding, maximum + span * padding
+
+
+def _touch_zoom_layout(
+    figure: go.Figure,
+    x_values,
+    y_values,
+    *,
+    x_kind: str,
+    x_padding: float = 0.015,
+    y_padding: float = 0.06,
+    y_include_zero: bool = False,
+    x_minimum_span: float = 1e-6,
+    y_minimum_span: float = 1e-6,
+) -> go.Figure:
+    if x_kind == "date":
+        timestamps = pd.to_datetime(pd.Series(x_values), errors="coerce").dropna()
+        milliseconds = np.asarray([timestamp.value / 1_000_000 for timestamp in timestamps], dtype=float)
+        x_minimum_span = max(x_minimum_span, 24 * 60 * 60 * 1000)
+        x_bounds = _numeric_bounds(milliseconds, x_padding, minimum_span=x_minimum_span)
+        x_range = [pd.to_datetime(value, unit="ms").isoformat() for value in x_bounds]
+    elif x_kind == "category":
+        count = len(list(x_values))
+        x_bounds = (-0.5, max(count - 0.5, 0.5))
+        x_range = list(x_bounds)
+        x_minimum_span = 1
+    else:
+        x_bounds = _numeric_bounds(x_values, x_padding, minimum_span=x_minimum_span)
+        x_range = list(x_bounds)
+    y_bounds = _numeric_bounds(y_values, y_padding, y_include_zero, y_minimum_span)
+    axis_type = "date" if x_kind == "date" else "category" if x_kind == "category" else "linear"
+    figure.update_xaxes(range=x_range, autorange=False, type=axis_type)
+    figure.update_yaxes(range=list(y_bounds), autorange=False)
+    figure.update_layout(
+        meta={
+            "touch_zoom": {
+                "x": {"min": x_bounds[0], "max": x_bounds[1]},
+                "y": {"min": y_bounds[0], "max": y_bounds[1]},
+                "xMinSpan": max(x_minimum_span, (x_bounds[1] - x_bounds[0]) / 100),
+                "yMinSpan": max(y_minimum_span, (y_bounds[1] - y_bounds[0]) / 100),
+                "xKind": x_kind,
+            }
+        }
+    )
+    return figure
+
+
 def base_layout(figure: go.Figure, language: str, title_key: str, height: int = 430) -> go.Figure:
     figure.update_layout(
         title={"text": tr(language, title_key), "x": 0, "xanchor": "left", "font": {"size": 18}},
@@ -94,6 +156,9 @@ def wealth_figure(family_daily: dict[str, pd.DataFrame], language: str) -> go.Fi
     figure.update_layout(legend={"orientation": "h", "y": -0.2, "x": 0, "title": None})
     figure.update_yaxes(title=tr(language, "overview.wealth_y"), tickformat=".0%")
     figure.update_xaxes(hoverformat="%d/%m/%Y" if language == "pt-BR" else "%b %d, %Y")
+    x_values = [value for trace in figure.data for value in trace.x]
+    y_values = [value for trace in figure.data for value in trace.y]
+    _touch_zoom_layout(figure, x_values, y_values, x_kind="date", y_include_zero=True)
     return figure
 
 
@@ -120,6 +185,18 @@ def performance_scatter(family_metrics: dict[str, dict[str, float]], language: s
     figure.update_layout(showlegend=False)
     figure.update_xaxes(title=tr(language, "metrics.volatility"), tickformat=".0%")
     figure.update_yaxes(title=tr(language, "metrics.net_return"), tickformat=".0%")
+    x_values = [metrics["annualized_volatility"] for metrics in family_metrics.values()]
+    y_values = [metrics["annualized_return_net"] for metrics in family_metrics.values()]
+    _touch_zoom_layout(
+        figure,
+        x_values,
+        y_values,
+        x_kind="number",
+        x_padding=0.18,
+        y_padding=0.18,
+        x_minimum_span=0.01,
+        y_minimum_span=0.01,
+    )
     return figure
 
 
@@ -152,7 +229,8 @@ def class_allocation_figure(custom: pd.DataFrame, model: str, language: str) -> 
 
 
 def risk_figure(risk: pd.DataFrame, model: str, language: str) -> go.Figure:
-    labels = pd.to_datetime(risk["rebalance_date"]).dt.strftime("%m/%Y" if language == "pt-BR" else "%b %Y")
+    dates = pd.to_datetime(risk["rebalance_date"])
+    labels = dates.dt.strftime("%m/%Y" if language == "pt-BR" else "%b %Y")
     figure = go.Figure()
     figure.add_trace(
         go.Bar(
@@ -171,6 +249,10 @@ def risk_figure(risk: pd.DataFrame, model: str, language: str) -> go.Figure:
         showlegend=False,
     )
     figure.update_yaxes(tickformat=".0%")
+    y_values = np.concatenate(
+        [risk["predicted_annualized_volatility"].to_numpy(), risk["realized_annualized_volatility"].to_numpy()]
+    )
+    _touch_zoom_layout(figure, labels, y_values, x_kind="category", y_padding=0.1, y_include_zero=True)
     return figure
 
 

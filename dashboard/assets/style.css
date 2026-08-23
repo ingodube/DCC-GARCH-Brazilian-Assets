@@ -228,6 +228,46 @@ button, input, select { font: inherit; }
 .metric-label { color: var(--muted); font-size: 11px; margin-top: 3px; }
 
 .figure-block { width: 100%; min-width: 0; margin: 10px 0 30px; border-bottom: 1px solid var(--line); }
+.interactive-plot { width: 100%; min-width: 0; }
+.zoom-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  min-height: 44px;
+  margin-bottom: -44px;
+  position: relative;
+  z-index: 5;
+  pointer-events: none;
+}
+.zoom-reset {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--teal);
+  font: inherit;
+  font-size: 11px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  visibility: hidden;
+  pointer-events: none;
+}
+.zoom-reset.is-visible { visibility: visible; pointer-events: auto; }
+.zoom-reset:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.sr-only {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
 .method-visual-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 28px; }
 .method-visual-grid .figure-block { margin-bottom: 12px; }
 .allocation-donut-grid { margin-bottom: 0; }
@@ -344,4 +384,13 @@ button, input, select { font: inherit; }
 
 @media (prefers-reduced-motion: reduce) {
   * { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
+}
+
+@media (pointer: coarse) {
+  .interactive-plot,
+  .interactive-plot .js-plotly-plot,
+  .interactive-plot .plot-container,
+  .interactive-plot .svg-container {
+    touch-action: pan-y !important;
+  }
 }

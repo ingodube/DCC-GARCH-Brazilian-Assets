@@ -55,6 +55,7 @@ jobs:
           npm run lint
           npm test
           npm run typecheck
+          npm run verify:dash-touch
           npm run build
       - name: Configure GitHub Pages
         if: github.event_name != 'pull_request'

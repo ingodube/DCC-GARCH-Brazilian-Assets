@@ -5,7 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "prebuild": "npm run build:dash-touch",
     "build": "tsc -b && vite build",
+    "build:dash-touch": "vite build --config vite.dash-touch.config.ts",
+    "verify:dash-touch": "npm run build:dash-touch && git diff --exit-code -- ../dashboard/assets/touch-zoom.js",
     "typecheck": "tsc -b --pretty false",
     "lint": "eslint .",
     "test": "vitest run"
