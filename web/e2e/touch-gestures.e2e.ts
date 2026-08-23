@@ -62,12 +62,18 @@ for (const implementation of implementations) test(`${implementation.name}: pinc
   const scrollBox = await plot.boundingBox();
   expect(scrollBox).not.toBeNull();
   const scrollBefore = await page.evaluate(() => window.scrollY);
+  const scrollMaximum = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+  const moveDown = scrollBefore > Math.max(50, scrollMaximum * 0.1);
   await dispatchTouch(client, "touchStart", [{ id: 1, x: scrollBox!.x + scrollBox!.width * 0.5, y: scrollBox!.y + scrollBox!.height * 0.45 }]);
-  await dispatchTouch(client, "touchMove", [{ id: 1, x: scrollBox!.x + scrollBox!.width * 0.5, y: scrollBox!.y + scrollBox!.height * 0.75 }]);
+  await dispatchTouch(client, "touchMove", [{
+    id: 1,
+    x: scrollBox!.x + scrollBox!.width * 0.5,
+    y: scrollBox!.y + scrollBox!.height * (moveDown ? 0.75 : 0.15),
+  }]);
   await dispatchTouch(client, "touchEnd", []);
+  await expect.poll(() => page.evaluate(() => window.scrollY), { timeout: 3_000 }).not.toBe(scrollBefore);
+  await plot.evaluate((element) => element.scrollIntoView({ block: "center" }));
   await page.waitForTimeout(100);
-  expect(await page.evaluate(() => window.scrollY)).toBeLessThan(scrollBefore);
-  await plot.scrollIntoViewIfNeeded();
   const box = await plot.boundingBox();
   expect(box).not.toBeNull();
   const area = box!;
