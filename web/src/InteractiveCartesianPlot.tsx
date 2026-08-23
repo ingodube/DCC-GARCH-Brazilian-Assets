@@ -1,9 +1,22 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import createPlotlyComponent from "react-plotly.js/factory";
 import Plotly from "plotly.js-basic-dist-min";
 import type { Config, Data, Layout, PlotlyHTMLElement, PlotRelayoutEvent } from "plotly.js";
 import { tr } from "./i18n";
-import { attachPinchZoom, plotlyRangeUpdate, rangesEqual, type AxisKind, type NumericRange, type ZoomBounds } from "./touchZoom";
+import {
+  attachTouchInteractions,
+  hoverPointsAtX,
+  nearestSeriesXValue,
+  plotlyRangeUpdate,
+  rangesEqual,
+  xValueAtScreenPoint,
+  type AxisKind,
+  type InteractionMode,
+  type NumericRange,
+  type ScreenPoint,
+  type XSeries,
+  type ZoomBounds,
+} from "./touchZoom";
 import type { Language } from "./types";
 
 const Plot = createPlotlyComponent(Plotly);
@@ -18,6 +31,18 @@ interface InteractiveCartesianPlotProps {
   bounds: ZoomBounds;
   xKind: AxisKind;
   height: number;
+  interactionMode?: InteractionMode;
+}
+
+interface PlotlyFxApi {
+  hover: (graph: PlotlyHTMLElement, points: Array<{ curveNumber: number; pointNumber: number }>) => void;
+  unhover?: (graph: PlotlyHTMLElement) => void;
+}
+
+const plotlyFx = (Plotly as unknown as { Fx: PlotlyFxApi }).Fx;
+
+function plotlyIsReady(graph: PlotlyHTMLElement): boolean {
+  return Boolean((graph as unknown as { _fullLayout?: { _hoverlayer?: unknown } })._fullLayout?._hoverlayer);
 }
 
 function cloneRanges(bounds: ZoomBounds): Pick<ZoomBounds, "x" | "y"> {
@@ -63,7 +88,7 @@ function rangesFromRelayout(
 }
 
 export function InteractiveCartesianPlot({
-  chartId, revisionKey, language, data, layout, config, bounds, xKind, height,
+  chartId, revisionKey, language, data, layout, config, bounds, xKind, height, interactionMode = "pinch",
 }: InteractiveCartesianPlotProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const graphRef = useRef<PlotlyHTMLElement | null>(null);
@@ -71,6 +96,7 @@ export function InteractiveCartesianPlot({
   const boundsKey = `${bounds.x.min}:${bounds.x.max}:${bounds.y.min}:${bounds.y.max}`;
   const boundsKeyRef = useRef("");
   const rangesRef = useRef(cloneRanges(bounds));
+  const selectedXRef = useRef<number | null>(null);
   const [graphElement, setGraphElement] = useState<PlotlyHTMLElement | null>(null);
   const [zoomed, setZoomed] = useState(false);
 
@@ -80,14 +106,54 @@ export function InteractiveCartesianPlot({
     rangesRef.current = cloneRanges(bounds);
   }
 
+  const plotArea = useCallback(() => {
+    const graph = graphRef.current;
+    const plot = graph?.querySelector<SVGElement>(".nsewdrag")?.getBoundingClientRect()
+      ?? graph?.getBoundingClientRect()
+      ?? { left: 0, top: 0, width: 1, height: 1 };
+    return { left: plot.left, top: plot.top, width: plot.width, height: plot.height };
+  }, []);
+
+  const hideInspection = useCallback(() => {
+    const graph = graphRef.current;
+    if (!graph || !plotlyFx || !plotlyIsReady(graph)) return;
+    if (plotlyFx.unhover) plotlyFx.unhover(graph);
+    else plotlyFx.hover(graph, []);
+  }, []);
+
+  const renderInspection = useCallback(() => {
+    const graph = graphRef.current;
+    const selectedX = selectedXRef.current;
+    if (!graph || selectedX === null || !plotlyFx || !plotlyIsReady(graph)) return;
+    const visible = rangesRef.current.x;
+    if (selectedX < visible.min || selectedX > visible.max) {
+      hideInspection();
+      return;
+    }
+    plotlyFx.hover(graph, hoverPointsAtX(data as unknown as XSeries[], selectedX, xKind));
+  }, [data, hideInspection, xKind]);
+
+  const clearInspection = useCallback(() => {
+    selectedXRef.current = null;
+    hideInspection();
+  }, [hideInspection]);
+
+  const inspectAt = useCallback((point: ScreenPoint) => {
+    const target = xValueAtScreenPoint(point, rangesRef.current.x, plotArea());
+    selectedXRef.current = nearestSeriesXValue(data[0] as unknown as XSeries | undefined, target, xKind);
+    renderInspection();
+  }, [data, plotArea, renderInspection, xKind]);
+
   useEffect(() => {
     setZoomed(false);
-  }, [revisionKey, boundsKey]);
+    clearInspection();
+  }, [revisionKey, boundsKey, clearInspection]);
 
   const resetZoom = () => {
     const graph = graphRef.current;
     rangesRef.current = cloneRanges(bounds);
     setZoomed(false);
+    clearInspection();
     if (!graph) return;
     void Plotly.relayout(graph, plotlyRangeUpdate(bounds, xKind) as unknown as Partial<Layout>);
   };
@@ -95,23 +161,23 @@ export function InteractiveCartesianPlot({
   useEffect(() => {
     const container = containerRef.current;
     if (!container || !graphElement) return undefined;
-    return attachPinchZoom({
+    return attachTouchInteractions({
       container,
       bounds,
+      interactionMode,
       getRanges: () => rangesRef.current,
-      plotArea: () => {
-        const plot = graphElement.querySelector<SVGElement>(".nsewdrag")?.getBoundingClientRect()
-          ?? graphElement.getBoundingClientRect();
-        return { left: plot.left, top: plot.top, width: plot.width, height: plot.height };
-      },
+      plotArea,
       applyRanges: (ranges) => {
         rangesRef.current = ranges;
         setZoomed(!rangesEqual(ranges, bounds));
-        void Plotly.relayout(graphElement, plotlyRangeUpdate(ranges, xKind) as unknown as Partial<Layout>);
+        void Plotly.relayout(graphElement, plotlyRangeUpdate(ranges, xKind) as unknown as Partial<Layout>)
+          .then(() => renderInspection());
       },
       setDragMode: (enabled) => { void Plotly.relayout(graphElement, { dragmode: enabled ? "zoom" : false }); },
+      inspectAt,
+      clearInspection,
     });
-  }, [bounds, boundsKey, graphElement, xKind]);
+  }, [bounds, boundsKey, clearInspection, graphElement, inspectAt, interactionMode, plotArea, renderInspection, xKind]);
 
   const renderedLayout = useMemo<Partial<Layout>>(() => ({
     ...layout,
@@ -145,12 +211,17 @@ export function InteractiveCartesianPlot({
         graphRef.current = element;
         setGraphElement(element);
       }}
+      onUpdate={(_figure, graph) => {
+        graphRef.current = graph as PlotlyHTMLElement;
+        window.requestAnimationFrame(renderInspection);
+      }}
+      onDoubleClick={clearInspection}
       onRelayout={(event) => {
         const next = rangesFromRelayout(event, rangesRef.current, bounds, xKind);
         rangesRef.current = next;
         setZoomed(!rangesEqual(next, bounds));
       }}
     />
-    <span className="sr-only">{tr(language, "chart.pinch_instruction")}</span>
+    <span className="sr-only">{tr(language, interactionMode === "time-series" ? "chart.time_series_touch_instruction" : "chart.pinch_instruction")}</span>
   </div>;
 }

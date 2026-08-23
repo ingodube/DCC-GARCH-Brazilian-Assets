@@ -1,4 +1,5 @@
 export type AxisKind = "number" | "date" | "category";
+export type InteractionMode = "pinch" | "time-series";
 
 export interface NumericRange {
   min: number;
@@ -15,6 +16,15 @@ export interface ZoomBounds {
 export interface ScreenPoint {
   x: number;
   y: number;
+}
+
+export interface HoverPointDescriptor {
+  curveNumber: number;
+  pointNumber: number;
+}
+
+export interface XSeries {
+  x?: readonly unknown[] | null;
 }
 
 export interface PlotArea {
@@ -36,6 +46,9 @@ export interface PinchZoomOptions {
   bounds: ZoomBounds;
   applyRanges: (ranges: Pick<ZoomBounds, "x" | "y">) => void;
   setDragMode: (enabled: boolean) => void;
+  interactionMode?: InteractionMode;
+  inspectAt?: (point: ScreenPoint) => void;
+  clearInspection?: () => void;
 }
 
 export interface PlotlyRangeUpdate {
@@ -48,6 +61,7 @@ export interface PlotlyRangeUpdate {
 }
 
 const MAX_ZOOM = 100;
+export const TAP_MOVEMENT_THRESHOLD = 8;
 
 function clamp(value: number, minimum: number, maximum: number): number {
   return Math.min(maximum, Math.max(minimum, value));
@@ -104,6 +118,69 @@ export function calculatePinchRanges(
     x: constrainedRange(xFocus - currentXFraction * xSpan, xSpan, bounds.x),
     y: constrainedRange(yFocus - currentYFraction * ySpan, ySpan, bounds.y),
   };
+}
+
+export function calculateHorizontalPanRanges(
+  startPoint: ScreenPoint,
+  currentPoint: ScreenPoint,
+  startRanges: Pick<ZoomBounds, "x" | "y">,
+  bounds: ZoomBounds,
+  area: PlotArea,
+): Pick<ZoomBounds, "x" | "y"> {
+  const span = startRanges.x.max - startRanges.x.min;
+  const shift = -((currentPoint.x - startPoint.x) / Math.max(area.width, 1)) * span;
+  return {
+    x: constrainedRange(startRanges.x.min + shift, span, bounds.x),
+    y: { ...startRanges.y },
+  };
+}
+
+function xNumericValue(value: unknown, kind: AxisKind): number | null {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value !== "string") return null;
+  const parsed = kind === "date" ? Date.parse(value) : Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+export function xValueAtScreenPoint(
+  point: ScreenPoint,
+  range: NumericRange,
+  area: PlotArea,
+): number {
+  const fraction = clamp((point.x - area.left) / Math.max(area.width, 1), 0, 1);
+  return range.min + fraction * (range.max - range.min);
+}
+
+export function nearestSeriesXValue(series: XSeries | undefined, target: number, kind: AxisKind): number | null {
+  let nearest: number | null = null;
+  let distanceToNearest = Number.POSITIVE_INFINITY;
+  for (const value of series?.x ?? []) {
+    const numeric = xNumericValue(value, kind);
+    if (numeric === null) continue;
+    const distance = Math.abs(numeric - target);
+    if (distance < distanceToNearest) {
+      nearest = numeric;
+      distanceToNearest = distance;
+    }
+  }
+  return nearest;
+}
+
+export function hoverPointsAtX(series: readonly XSeries[], target: number, kind: AxisKind): HoverPointDescriptor[] {
+  return series.flatMap((trace, curveNumber) => {
+    let pointNumber = -1;
+    let distanceToNearest = Number.POSITIVE_INFINITY;
+    (trace.x ?? []).forEach((value, index) => {
+      const numeric = xNumericValue(value, kind);
+      if (numeric === null) return;
+      const distance = Math.abs(numeric - target);
+      if (distance < distanceToNearest) {
+        pointNumber = index;
+        distanceToNearest = distance;
+      }
+    });
+    return pointNumber >= 0 ? [{ curveNumber, pointNumber }] : [];
+  });
 }
 
 export function rangesEqual(
@@ -173,13 +250,21 @@ function frameFromPointers(points: ScreenPoint[]): PinchFrame {
   return { first: points[0], second: points[1] };
 }
 
-export function attachPinchZoom(options: PinchZoomOptions): () => void {
+export function attachTouchInteractions(options: PinchZoomOptions): () => void {
+  const supportsPointerEvents = typeof window.PointerEvent === "function";
   const activePointers = new Map<number, ScreenPoint>();
   let startFrame: PinchFrame | null = null;
   let startRanges: Pick<ZoomBounds, "x" | "y"> | null = null;
   let animationFrame = 0;
   let pendingFrame: PinchFrame | null = null;
+  let pendingPanPoint: ScreenPoint | null = null;
   let dragEnabled = true;
+  let singlePointerId: number | null = null;
+  let singleStartPoint: ScreenPoint | null = null;
+  let singleStartRanges: Pick<ZoomBounds, "x" | "y"> | null = null;
+  let singleDirection: "pending" | "horizontal" | "vertical" | null = null;
+  let gestureHadMultiplePointers = false;
+  const interactionMode = options.interactionMode ?? "pinch";
 
   const setDragMode = (enabled: boolean) => {
     if (dragEnabled === enabled) return;
@@ -190,15 +275,66 @@ export function attachPinchZoom(options: PinchZoomOptions): () => void {
     startFrame = frameFromPointers(points.slice(0, 2));
     startRanges = options.getRanges();
   };
-  const schedule = (frame: PinchFrame) => {
-    pendingFrame = frame;
-    if (animationFrame) return;
-    animationFrame = window.requestAnimationFrame(() => {
-      animationFrame = 0;
-      if (!startFrame || !startRanges || !pendingFrame) return;
+  const resetSingle = () => {
+    singlePointerId = null;
+    singleStartPoint = null;
+    singleStartRanges = null;
+    singleDirection = null;
+    pendingPanPoint = null;
+  };
+  const flush = () => {
+    animationFrame = 0;
+    if (startFrame && startRanges && pendingFrame) {
       options.applyRanges(calculatePinchRanges(startFrame, pendingFrame, startRanges, options.bounds, options.plotArea()));
       pendingFrame = null;
-    });
+      return;
+    }
+    if (singleStartPoint && singleStartRanges && pendingPanPoint) {
+      options.applyRanges(calculateHorizontalPanRanges(
+        singleStartPoint,
+        pendingPanPoint,
+        singleStartRanges,
+        options.bounds,
+        options.plotArea(),
+      ));
+      pendingPanPoint = null;
+    }
+  };
+  const schedulePinch = (frame: PinchFrame) => {
+    pendingFrame = frame;
+    if (animationFrame) return;
+    animationFrame = window.requestAnimationFrame(flush);
+  };
+  const schedulePan = (point: ScreenPoint) => {
+    pendingPanPoint = point;
+    if (animationFrame) return;
+    animationFrame = window.requestAnimationFrame(flush);
+  };
+  const beginSingle = (pointerId: number, point: ScreenPoint) => {
+    singlePointerId = pointerId;
+    singleStartPoint = point;
+    singleStartRanges = options.getRanges();
+    singleDirection = "pending";
+  };
+  const moveSingle = (event: Event, point: ScreenPoint) => {
+    if (!singleStartPoint || !singleStartRanges) return;
+    const dx = point.x - singleStartPoint.x;
+    const dy = point.y - singleStartPoint.y;
+    if (singleDirection === "pending") {
+      if (Math.hypot(dx, dy) <= TAP_MOVEMENT_THRESHOLD) return;
+      singleDirection = Math.abs(dx) > Math.abs(dy) ? "horizontal" : "vertical";
+    }
+    if (singleDirection === "horizontal") {
+      event.preventDefault();
+      schedulePan(point);
+    }
+  };
+  const finishSingle = (point: ScreenPoint) => {
+    if (!gestureHadMultiplePointers && singleDirection === "pending" && singleStartPoint
+      && Math.hypot(point.x - singleStartPoint.x, point.y - singleStartPoint.y) <= TAP_MOVEMENT_THRESHOLD) {
+      window.requestAnimationFrame(() => options.inspectAt?.(point));
+    }
+    resetSingle();
   };
   const pointerDown = (event: PointerEvent) => {
     if (event.pointerType === "mouse") {
@@ -207,51 +343,112 @@ export function attachPinchZoom(options: PinchZoomOptions): () => void {
     }
     if (event.pointerType !== "touch") return;
     setDragMode(false);
-    activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    if (activePointers.size === 2) begin([...activePointers.values()]);
+    const point = { x: event.clientX, y: event.clientY };
+    activePointers.set(event.pointerId, point);
+    if (activePointers.size === 1 && interactionMode === "time-series") beginSingle(event.pointerId, point);
+    if (activePointers.size === 2) {
+      gestureHadMultiplePointers = true;
+      resetSingle();
+      begin([...activePointers.values()]);
+    }
   };
   const pointerMove = (event: PointerEvent) => {
     if (!activePointers.has(event.pointerId)) return;
     activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     if (activePointers.size >= 2 && startFrame) {
       event.preventDefault();
-      schedule(frameFromPointers([...activePointers.values()].slice(0, 2)));
+      schedulePinch(frameFromPointers([...activePointers.values()].slice(0, 2)));
+    } else if (interactionMode === "time-series" && event.pointerId === singlePointerId) {
+      moveSingle(event, { x: event.clientX, y: event.clientY });
     }
   };
   const pointerEnd = (event: PointerEvent) => {
+    if (event.pointerId === singlePointerId) finishSingle({ x: event.clientX, y: event.clientY });
     activePointers.delete(event.pointerId);
     if (activePointers.size < 2) {
       startFrame = null;
       startRanges = null;
       pendingFrame = null;
     }
+    if (activePointers.size === 0) gestureHadMultiplePointers = false;
   };
 
+  let fallbackSingleStart: ScreenPoint | null = null;
+  let fallbackSingleRanges: Pick<ZoomBounds, "x" | "y"> | null = null;
+  let fallbackSingleDirection: "pending" | "horizontal" | "vertical" | null = null;
   const touchPoints = (event: TouchEvent): ScreenPoint[] => [...event.touches].map((touch) => ({ x: touch.clientX, y: touch.clientY }));
   const touchStart = (event: TouchEvent) => {
-    event.stopPropagation();
-    if (event.touches.length < 2) return;
-    event.preventDefault();
+    if (supportsPointerEvents) {
+      if (event.touches.length < 2) return;
+      event.stopPropagation();
+      event.preventDefault();
+      return;
+    }
     setDragMode(false);
-    if (!("PointerEvent" in window)) {
+    if (event.touches.length === 1 && interactionMode === "time-series") {
+      fallbackSingleStart = touchPoints(event)[0];
+      fallbackSingleRanges = options.getRanges();
+      fallbackSingleDirection = "pending";
+    } else if (event.touches.length >= 2) {
+      event.stopPropagation();
+      event.preventDefault();
+      fallbackSingleStart = null;
+      fallbackSingleRanges = null;
+      fallbackSingleDirection = null;
       startFrame = frameFromPointers(touchPoints(event).slice(0, 2));
       startRanges = options.getRanges();
     }
   };
   const touchMove = (event: TouchEvent) => {
-    if (event.touches.length < 2) return;
-    event.stopPropagation();
-    event.preventDefault();
-    if (!("PointerEvent" in window) && startFrame && startRanges) {
-      schedule(frameFromPointers(touchPoints(event).slice(0, 2)));
+    if (supportsPointerEvents) {
+      if (event.touches.length < 2) return;
+      event.stopPropagation();
+      event.preventDefault();
+      return;
+    }
+    if (event.touches.length >= 2 && startFrame && startRanges) {
+      event.stopPropagation();
+      event.preventDefault();
+      schedulePinch(frameFromPointers(touchPoints(event).slice(0, 2)));
+    } else if (event.touches.length === 1 && fallbackSingleStart && fallbackSingleRanges) {
+      const point = touchPoints(event)[0];
+      const dx = point.x - fallbackSingleStart.x;
+      const dy = point.y - fallbackSingleStart.y;
+      if (fallbackSingleDirection === "pending" && Math.hypot(dx, dy) > TAP_MOVEMENT_THRESHOLD) {
+        fallbackSingleDirection = Math.abs(dx) > Math.abs(dy) ? "horizontal" : "vertical";
+      }
+      if (fallbackSingleDirection === "horizontal") {
+        event.preventDefault();
+        pendingPanPoint = point;
+        singleStartPoint = fallbackSingleStart;
+        singleStartRanges = fallbackSingleRanges;
+        if (!animationFrame) animationFrame = window.requestAnimationFrame(flush);
+      }
     }
   };
   const touchEnd = (event: TouchEvent) => {
+    if (!supportsPointerEvents && event.touches.length === 0 && fallbackSingleStart) {
+      const touch = event.changedTouches[0];
+      const point = touch ? { x: touch.clientX, y: touch.clientY } : fallbackSingleStart;
+      if (fallbackSingleDirection === "pending"
+        && Math.hypot(point.x - fallbackSingleStart.x, point.y - fallbackSingleStart.y) <= TAP_MOVEMENT_THRESHOLD) {
+        window.requestAnimationFrame(() => options.inspectAt?.(point));
+      }
+      fallbackSingleStart = null;
+      fallbackSingleRanges = null;
+      fallbackSingleDirection = null;
+      resetSingle();
+    }
     if (event.touches.length < 2) {
       startFrame = null;
       startRanges = null;
       pendingFrame = null;
     }
+  };
+
+  const outsidePointerDown = (event: PointerEvent) => {
+    if (interactionMode === "time-series" && event.pointerType === "touch"
+      && event.target instanceof Node && !options.container.contains(event.target)) options.clearInspection?.();
   };
 
   options.container.addEventListener("pointerdown", pointerDown, { capture: true });
@@ -262,6 +459,7 @@ export function attachPinchZoom(options: PinchZoomOptions): () => void {
   options.container.addEventListener("touchmove", touchMove, { capture: true, passive: false });
   options.container.addEventListener("touchend", touchEnd, { capture: true });
   options.container.addEventListener("touchcancel", touchEnd, { capture: true });
+  document.addEventListener("pointerdown", outsidePointerDown, { capture: true });
 
   return () => {
     if (animationFrame) window.cancelAnimationFrame(animationFrame);
@@ -273,5 +471,8 @@ export function attachPinchZoom(options: PinchZoomOptions): () => void {
     options.container.removeEventListener("touchmove", touchMove, { capture: true });
     options.container.removeEventListener("touchend", touchEnd, { capture: true });
     options.container.removeEventListener("touchcancel", touchEnd, { capture: true });
+    document.removeEventListener("pointerdown", outsidePointerDown, { capture: true });
   };
 }
+
+export const attachPinchZoom = attachTouchInteractions;

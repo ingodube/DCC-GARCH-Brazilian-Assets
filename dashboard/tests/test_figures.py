@@ -15,6 +15,13 @@ def test_main_chart_has_four_solid_methods_and_two_dashed_benchmarks():
     assert not {"BOVA11", "Official baseline", "Original scenario"}.intersection(trace.name for trace in figure.data)
     assert all(float(trace.y[0]) == 0 for trace in figure.data)
     assert figure.layout.yaxis.tickformat == ".0%"
+    assert figure.layout.yaxis.hoverformat == ".2%"
+    assert figure.layout.hovermode == "x unified"
+    assert figure.layout.hoverdistance == -1
+    assert figure.layout.xaxis.showspikes is True
+    assert figure.layout.xaxis.spikemode == "across"
+    assert figure.layout.xaxis.spikesnap == "hovered data"
+    assert all(list(trace.x) == list(figure.data[0].x) for trace in figure.data)
 
 
 def test_performance_scatter_contains_only_the_four_current_methods():

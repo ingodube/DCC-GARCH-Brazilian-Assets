@@ -153,6 +153,15 @@ def test_cartesian_graphs_have_touch_zoom_and_doughnuts_do_not():
         assert graph_component.config["scrollZoom"] is False
         assert graph_component.figure.layout.uirevision == family["family_id"]
 
+    overview_wrapper = components_by_class(overview, "interactive-plot")[0]
+    performance_wrapper = components_by_class(performance, "interactive-plot")[0]
+    assert overview_wrapper.to_plotly_json()["props"]["data-touch-mode"] == "time-series"
+    assert performance_wrapper.to_plotly_json()["props"]["data-touch-mode"] == "pinch"
+    assert all(
+        wrapper.to_plotly_json()["props"]["data-touch-mode"] == "pinch"
+        for wrapper in components_by_class(risk, "interactive-plot")
+    )
+
 
 def test_language_change_keeps_the_same_touch_zoom_revision():
     dashboard = importlib.import_module("app")

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { attachPinchZoom, type ZoomBounds } from "./touchZoom";
+import { attachTouchInteractions, type ZoomBounds } from "./touchZoom";
 
 class TestPointerEvent extends MouseEvent {
   readonly pointerId: number;
@@ -34,7 +34,7 @@ describe("attachPinchZoom", () => {
   it("allows a one-finger movement without changing chart ranges", () => {
     const container = document.createElement("div");
     const applyRanges = vi.fn();
-    const detach = attachPinchZoom({
+    const detach = attachTouchInteractions({
       container,
       bounds,
       getRanges: () => ({ x: bounds.x, y: bounds.y }),
@@ -51,7 +51,7 @@ describe("attachPinchZoom", () => {
   it("changes both axes only after a two-finger movement", () => {
     const container = document.createElement("div");
     const applyRanges = vi.fn();
-    const detach = attachPinchZoom({
+    const detach = attachTouchInteractions({
       container,
       bounds,
       getRanges: () => ({ x: bounds.x, y: bounds.y }),
@@ -68,5 +68,116 @@ describe("attachPinchZoom", () => {
     expect(ranges.x.max - ranges.x.min).toBeLessThan(100);
     expect(ranges.y.max - ranges.y.min).toBeLessThan(100);
     detach();
+  });
+
+  it("selects a time-series point after a tap without changing ranges", () => {
+    const container = document.createElement("div");
+    const inspectAt = vi.fn();
+    const applyRanges = vi.fn();
+    const detach = attachTouchInteractions({
+      container,
+      bounds,
+      interactionMode: "time-series",
+      getRanges: () => ({ x: { min: 25, max: 75 }, y: bounds.y }),
+      plotArea: () => ({ left: 0, top: 0, width: 100, height: 100 }),
+      applyRanges,
+      inspectAt,
+      setDragMode: vi.fn(),
+    });
+    container.dispatchEvent(new TestPointerEvent("pointerdown", { pointerId: 1, pointerType: "touch", clientX: 40, clientY: 50, bubbles: true }));
+    container.dispatchEvent(new TestPointerEvent("pointerup", { pointerId: 1, pointerType: "touch", clientX: 43, clientY: 53, bubbles: true }));
+    animationCallback?.(0);
+    expect(inspectAt).toHaveBeenCalledWith({ x: 43, y: 53 });
+    expect(applyRanges).not.toHaveBeenCalled();
+    detach();
+  });
+
+  it("pans only horizontally after an eight-pixel one-finger drag", () => {
+    const container = document.createElement("div");
+    const applyRanges = vi.fn();
+    const current = { x: { min: 25, max: 75 }, y: { min: 20, max: 80 } };
+    const detach = attachTouchInteractions({
+      container,
+      bounds,
+      interactionMode: "time-series",
+      getRanges: () => current,
+      plotArea: () => ({ left: 0, top: 0, width: 100, height: 100 }),
+      applyRanges,
+      inspectAt: vi.fn(),
+      setDragMode: vi.fn(),
+    });
+    container.dispatchEvent(new TestPointerEvent("pointerdown", { pointerId: 1, pointerType: "touch", clientX: 50, clientY: 50, bubbles: true }));
+    container.dispatchEvent(new TestPointerEvent("pointermove", { pointerId: 1, pointerType: "touch", clientX: 30, clientY: 54, bubbles: true, cancelable: true }));
+    animationCallback?.(0);
+    expect(applyRanges).toHaveBeenCalledWith({ x: { min: 35, max: 85 }, y: current.y });
+    detach();
+  });
+
+  it("leaves a predominantly vertical one-finger movement to page scrolling", () => {
+    const container = document.createElement("div");
+    const applyRanges = vi.fn();
+    const inspectAt = vi.fn();
+    const detach = attachTouchInteractions({
+      container,
+      bounds,
+      interactionMode: "time-series",
+      getRanges: () => ({ x: { min: 25, max: 75 }, y: bounds.y }),
+      plotArea: () => ({ left: 0, top: 0, width: 100, height: 100 }),
+      applyRanges,
+      inspectAt,
+      setDragMode: vi.fn(),
+    });
+    container.dispatchEvent(new TestPointerEvent("pointerdown", { pointerId: 1, pointerType: "touch", clientX: 50, clientY: 50, bubbles: true }));
+    const move = new TestPointerEvent("pointermove", { pointerId: 1, pointerType: "touch", clientX: 54, clientY: 75, bubbles: true, cancelable: true });
+    container.dispatchEvent(move);
+    container.dispatchEvent(new TestPointerEvent("pointerup", { pointerId: 1, pointerType: "touch", clientX: 54, clientY: 75, bubbles: true }));
+    expect(move.defaultPrevented).toBe(false);
+    expect(applyRanges).not.toHaveBeenCalled();
+    expect(inspectAt).not.toHaveBeenCalled();
+    detach();
+  });
+
+  it("does not treat the remaining finger of a pinch as a tap", () => {
+    const container = document.createElement("div");
+    const inspectAt = vi.fn();
+    const detach = attachTouchInteractions({
+      container,
+      bounds,
+      interactionMode: "time-series",
+      getRanges: () => ({ x: bounds.x, y: bounds.y }),
+      plotArea: () => ({ left: 0, top: 0, width: 100, height: 100 }),
+      applyRanges: vi.fn(),
+      inspectAt,
+      setDragMode: vi.fn(),
+    });
+    container.dispatchEvent(new TestPointerEvent("pointerdown", { pointerId: 1, pointerType: "touch", clientX: 30, clientY: 50, bubbles: true }));
+    container.dispatchEvent(new TestPointerEvent("pointerdown", { pointerId: 2, pointerType: "touch", clientX: 70, clientY: 50, bubbles: true }));
+    container.dispatchEvent(new TestPointerEvent("pointerup", { pointerId: 2, pointerType: "touch", clientX: 70, clientY: 50, bubbles: true }));
+    container.dispatchEvent(new TestPointerEvent("pointerup", { pointerId: 1, pointerType: "touch", clientX: 30, clientY: 50, bubbles: true }));
+    animationCallback?.(0);
+    expect(inspectAt).not.toHaveBeenCalled();
+    detach();
+  });
+
+  it("clears a persistent inspection after a touch outside the chart", () => {
+    const container = document.createElement("div");
+    const outside = document.createElement("button");
+    document.body.append(container, outside);
+    const clearInspection = vi.fn();
+    const detach = attachTouchInteractions({
+      container,
+      bounds,
+      interactionMode: "time-series",
+      getRanges: () => ({ x: bounds.x, y: bounds.y }),
+      plotArea: () => ({ left: 0, top: 0, width: 100, height: 100 }),
+      applyRanges: vi.fn(),
+      clearInspection,
+      setDragMode: vi.fn(),
+    });
+    outside.dispatchEvent(new TestPointerEvent("pointerdown", { pointerId: 1, pointerType: "touch", clientX: 10, clientY: 10, bubbles: true }));
+    expect(clearInspection).toHaveBeenCalledTimes(1);
+    detach();
+    container.remove();
+    outside.remove();
   });
 });

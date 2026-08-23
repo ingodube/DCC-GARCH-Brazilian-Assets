@@ -1,11 +1,29 @@
-import { attachPinchZoom, plotlyRangeUpdate, rangesEqual, type AxisKind, type ZoomBounds } from "./touchZoom";
+import {
+  attachTouchInteractions,
+  hoverPointsAtX,
+  nearestSeriesXValue,
+  plotlyRangeUpdate,
+  rangesEqual,
+  xValueAtScreenPoint,
+  type AxisKind,
+  type InteractionMode,
+  type ScreenPoint,
+  type XSeries,
+  type ZoomBounds,
+} from "./touchZoom";
 
 interface DashPlotElement extends HTMLElement {
   on: (event: string, handler: (payload: Record<string, unknown>) => void) => void;
+  data?: XSeries[];
+  _fullLayout?: { _hoverlayer?: unknown };
 }
 
 interface PlotlyApi {
-  relayout: (graph: HTMLElement, update: Record<string, unknown>) => Promise<void>;
+  relayout: (graph: HTMLElement, update: Record<string, unknown>) => Promise<unknown>;
+  Fx: {
+    hover: (graph: HTMLElement, points: Array<{ curveNumber: number; pointNumber: number }>) => void;
+    unhover?: (graph: HTMLElement) => void;
+  };
 }
 
 declare global {
@@ -15,17 +33,19 @@ declare global {
 interface StoredView {
   ranges: Pick<ZoomBounds, "x" | "y">;
   zoomed: boolean;
+  selectedX: number | null;
 }
 
 const registry = new Map<string, StoredView>();
 const attached = new WeakSet<HTMLElement>();
+const detachByWrapper = new Map<HTMLElement, () => void>();
 
 function cloneRanges(bounds: ZoomBounds): Pick<ZoomBounds, "x" | "y"> {
   return { x: { ...bounds.x }, y: { ...bounds.y } };
 }
 
-function apply(graph: HTMLElement, ranges: Pick<ZoomBounds, "x" | "y">, xKind: AxisKind): void {
-  void window.Plotly.relayout(graph, plotlyRangeUpdate(ranges, xKind));
+function apply(graph: HTMLElement, ranges: Pick<ZoomBounds, "x" | "y">, xKind: AxisKind): Promise<unknown> {
+  return window.Plotly.relayout(graph, plotlyRangeUpdate(ranges, xKind));
 }
 
 function value(input: unknown, kind: AxisKind): number | null {
@@ -42,6 +62,7 @@ function attach(wrapper: HTMLElement): void {
   const chartId = wrapper.dataset.chartId;
   const revision = wrapper.dataset.zoomRevision;
   const rawBounds = wrapper.dataset.zoomBounds;
+  const interactionMode = (wrapper.dataset.touchMode ?? "pinch") as InteractionMode;
   if (!graph || !button || !chartId || !revision || !rawBounds || !window.Plotly) return;
   attached.add(wrapper);
   const bounds = JSON.parse(rawBounds) as ZoomBounds & { xKind: AxisKind };
@@ -49,20 +70,52 @@ function attach(wrapper: HTMLElement): void {
   const key = `${chartId}:${revision}`;
   for (const existing of [...registry.keys()]) if (existing.startsWith(`${chartId}:`) && existing !== key) registry.delete(existing);
   let current = registry.get(key)?.ranges ?? cloneRanges(bounds);
+  let selectedX = registry.get(key)?.selectedX ?? null;
+  const plotArea = () => {
+    const area = graph.querySelector<SVGElement>(".nsewdrag")?.getBoundingClientRect() ?? graph.getBoundingClientRect();
+    return { left: area.left, top: area.top, width: area.width, height: area.height };
+  };
+  const hideInspection = () => {
+    if (!graph._fullLayout?._hoverlayer) return;
+    if (window.Plotly.Fx.unhover) window.Plotly.Fx.unhover(graph);
+    else window.Plotly.Fx.hover(graph, []);
+  };
+  const renderInspection = () => {
+    if (selectedX === null || !graph._fullLayout?._hoverlayer) return;
+    if (selectedX < current.x.min || selectedX > current.x.max) {
+      hideInspection();
+      return;
+    }
+    window.Plotly.Fx.hover(graph, hoverPointsAtX(graph.data ?? [], selectedX, xKind));
+  };
 
   const updateButton = () => {
     const zoomed = !rangesEqual(current, bounds);
     button.classList.toggle("is-visible", zoomed);
     button.disabled = !zoomed;
     button.tabIndex = zoomed ? 0 : -1;
-    registry.set(key, { ranges: current, zoomed });
+    registry.set(key, { ranges: current, zoomed, selectedX });
+  };
+  const clearInspection = () => {
+    selectedX = null;
+    hideInspection();
+    updateButton();
+  };
+  const inspectAt = (point: ScreenPoint) => {
+    const target = xValueAtScreenPoint(point, current.x, plotArea());
+    selectedX = nearestSeriesXValue(graph.data?.[0], target, xKind);
+    updateButton();
+    renderInspection();
   };
   const updateRanges = (ranges: Pick<ZoomBounds, "x" | "y">) => {
     current = ranges;
     updateButton();
-    apply(graph, ranges, xKind);
+    void apply(graph, ranges, xKind).then(renderInspection);
   };
-  button.addEventListener("click", () => updateRanges(cloneRanges(bounds)));
+  button.addEventListener("click", () => {
+    clearInspection();
+    updateRanges(cloneRanges(bounds));
+  });
   graph.on("plotly_relayout", (event) => {
     const next = { x: { ...current.x }, y: { ...current.y } };
     if (event["xaxis.autorange"] === true) next.x = { ...bounds.x };
@@ -75,23 +128,33 @@ function attach(wrapper: HTMLElement): void {
     if (yMin !== null && yMax !== null) next.y = { min: yMin, max: yMax };
     current = next;
     updateButton();
+    window.requestAnimationFrame(renderInspection);
   });
-  attachPinchZoom({
+  graph.on("plotly_doubleclick", clearInspection);
+  const detach = attachTouchInteractions({
     container: wrapper,
     bounds,
+    interactionMode,
     getRanges: () => current,
-    plotArea: () => {
-      const area = graph.querySelector<SVGElement>(".nsewdrag")?.getBoundingClientRect() ?? graph.getBoundingClientRect();
-      return { left: area.left, top: area.top, width: area.width, height: area.height };
-    },
+    plotArea,
     applyRanges: updateRanges,
     setDragMode: (enabled) => { void window.Plotly.relayout(graph, { dragmode: enabled ? "zoom" : false }); },
+    inspectAt,
+    clearInspection,
   });
+  detachByWrapper.set(wrapper, detach);
   updateButton();
-  if (registry.has(key) && !rangesEqual(current, bounds)) apply(graph, current, xKind);
+  if (registry.has(key) && !rangesEqual(current, bounds)) void apply(graph, current, xKind).then(renderInspection);
+  else window.requestAnimationFrame(renderInspection);
 }
 
 function scan(): void {
+  for (const [wrapper, detach] of detachByWrapper) {
+    if (wrapper.isConnected) continue;
+    detach();
+    detachByWrapper.delete(wrapper);
+    attached.delete(wrapper);
+  }
   document.querySelectorAll<HTMLElement>(".interactive-plot").forEach(attach);
 }
 

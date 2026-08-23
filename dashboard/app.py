@@ -134,6 +134,7 @@ def graph(
     language: str | None = None,
     graph_id: str | None = None,
     revision: str | None = None,
+    interaction_mode: str = "pinch",
 ) -> html.Div:
     config = {"displayModeBar": False, "responsive": True, "showTips": False}
     if graph_id is None:
@@ -161,7 +162,15 @@ def graph(
                 figure=figure,
                 config={**config, "doubleClick": "reset", "scrollZoom": False},
             ),
-            html.Span(tr(language, "chart.pinch_instruction"), className="sr-only"),
+            html.Span(
+                tr(
+                    language,
+                    "chart.time_series_touch_instruction"
+                    if interaction_mode == "time-series"
+                    else "chart.pinch_instruction",
+                ),
+                className="sr-only",
+            ),
         ],
         className="figure-block interactive-plot",
         role="group",
@@ -170,6 +179,7 @@ def graph(
             "data-chart-id": graph_id,
             "data-zoom-revision": revision,
             "data-zoom-bounds": json.dumps(bounds, separators=(",", ":")),
+            "data-touch-mode": interaction_mode,
         },
     )
 
@@ -314,6 +324,7 @@ def overview_page(language: str, family_payload: dict) -> html.Section:
                 language,
                 "wealth-chart",
                 family_payload["family_id"],
+                "time-series",
             ),
             html.P(tr(language, "scenario.compare_note"), className="method-note"),
         ],

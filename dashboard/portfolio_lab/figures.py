@@ -130,7 +130,6 @@ def wealth_figure(family_daily: dict[str, pd.DataFrame], language: str) -> go.Fi
                     "width": 2,
                     "dash": "solid",
                 },
-                hovertemplate=f"{model}<br>%{{x|%d/%m/%Y}}<br>%{{y:.2%}}<extra></extra>",
             )
         )
     benchmarks = data.benchmark_daily()
@@ -148,14 +147,25 @@ def wealth_figure(family_daily: dict[str, pd.DataFrame], language: str) -> go.Fi
                 mode="lines",
                 name=label,
                 line={"color": color, "width": 1.5, "dash": dash},
-                hovertemplate=f"{label}<br>%{{x|%d/%m/%Y}}<br>%{{y:.2%}}<extra></extra>",
             )
         )
     base_layout(figure, language, "overview.wealth_title", 470)
     figure.add_hline(y=0, line={"color": GRID, "width": 1})
-    figure.update_layout(legend={"orientation": "h", "y": -0.2, "x": 0, "title": None})
-    figure.update_yaxes(title=tr(language, "overview.wealth_y"), tickformat=".0%")
-    figure.update_xaxes(hoverformat="%d/%m/%Y" if language == "pt-BR" else "%b %d, %Y")
+    figure.update_layout(
+        hovermode="x unified",
+        hoverdistance=-1,
+        legend={"orientation": "h", "y": -0.2, "x": 0, "title": None},
+    )
+    figure.update_yaxes(title=tr(language, "overview.wealth_y"), tickformat=".0%", hoverformat=".2%")
+    figure.update_xaxes(
+        hoverformat="%d/%m/%Y" if language == "pt-BR" else "%b %d, %Y",
+        showspikes=True,
+        spikemode="across",
+        spikesnap="hovered data",
+        spikecolor=MUTED,
+        spikedash="dot",
+        spikethickness=1,
+    )
     x_values = [value for trace in figure.data for value in trace.x]
     y_values = [value for trace in figure.data for value in trace.y]
     _touch_zoom_layout(figure, x_values, y_values, x_kind="date", y_include_zero=True)

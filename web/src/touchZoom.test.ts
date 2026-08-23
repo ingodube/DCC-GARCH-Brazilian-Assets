@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { calculatePinchRanges, dateBounds, plotlyRangeUpdate, rangesEqual, type ZoomBounds } from "./touchZoom";
+import {
+  calculateHorizontalPanRanges,
+  calculatePinchRanges,
+  dateBounds,
+  hoverPointsAtX,
+  nearestSeriesXValue,
+  plotlyRangeUpdate,
+  rangesEqual,
+  xValueAtScreenPoint,
+  type ZoomBounds,
+} from "./touchZoom";
 
 const bounds: ZoomBounds = {
   x: { min: 0, max: 100 },
@@ -58,6 +68,49 @@ describe("calculatePinchRanges", () => {
     );
     expect(result.x.max - result.x.min).toBeCloseTo(1);
     expect(result.y.max - result.y.min).toBeCloseTo(1);
+  });
+});
+
+describe("calculateHorizontalPanRanges", () => {
+  const zoomed = { x: { min: 25, max: 75 }, y: { min: 20, max: 80 } };
+
+  it("uses direct manipulation and changes only the horizontal range", () => {
+    const left = calculateHorizontalPanRanges({ x: 50, y: 50 }, { x: 30, y: 65 }, zoomed, bounds, area);
+    expect(left.x).toEqual({ min: 35, max: 85 });
+    expect(left.y).toEqual(zoomed.y);
+
+    const right = calculateHorizontalPanRanges({ x: 50, y: 50 }, { x: 70, y: 35 }, zoomed, bounds, area);
+    expect(right.x).toEqual({ min: 15, max: 65 });
+    expect(right.y).toEqual(zoomed.y);
+  });
+
+  it("stops at the complete data bounds without changing the visible span", () => {
+    const result = calculateHorizontalPanRanges({ x: 50, y: 50 }, { x: -100, y: 50 }, zoomed, bounds, area);
+    expect(result.x).toEqual({ min: 50, max: 100 });
+    expect(result.x.max - result.x.min).toBe(50);
+  });
+
+  it("does not move when the complete range is already visible", () => {
+    const result = calculateHorizontalPanRanges({ x: 50, y: 50 }, { x: 10, y: 50 }, bounds, bounds, area);
+    expect(rangesEqual(result, bounds)).toBe(true);
+  });
+});
+
+describe("time-series inspection helpers", () => {
+  const dates = ["2025-01-02", "2025-01-03", "2025-01-06"];
+
+  it("converts the finger position to the visible horizontal domain", () => {
+    expect(xValueAtScreenPoint({ x: 75, y: 10 }, { min: 100, max: 200 }, area)).toBe(175);
+  });
+
+  it("selects the nearest observed date and one point from every series", () => {
+    const target = Date.parse("2025-01-04");
+    const selected = nearestSeriesXValue({ x: dates }, target, "date");
+    expect(selected).toBe(Date.parse("2025-01-03"));
+    expect(hoverPointsAtX([{ x: dates }, { x: dates }], selected!, "date")).toEqual([
+      { curveNumber: 0, pointNumber: 1 },
+      { curveNumber: 1, pointNumber: 1 },
+    ]);
   });
 });
 

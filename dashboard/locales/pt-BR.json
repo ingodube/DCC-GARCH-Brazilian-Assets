@@ -112,6 +112,7 @@
   "chart.reset_zoom": "Redefinir zoom",
   "chart.reset_zoom_accessible": "Redefinir o zoom do gráfico",
   "chart.pinch_instruction": "Em uma tela sensível ao toque, use dois dedos para ampliar ou reduzir o gráfico. Mova os dois dedos juntos para reposicionar a área visível.",
+  "chart.time_series_touch_instruction": "Em uma tela sensível ao toque, toque no gráfico para consultar todas as séries na data mais próxima. Após ampliar com dois dedos, arraste um dedo horizontalmente para navegar no tempo; o movimento vertical continua rolando a página.",
   "download.csv": "Exportar resultados em CSV",
   "download.csv_description": "Baixa os resultados diários dos quatro métodos com nomes de colunas estáveis em inglês.",
   "table.metric": "Métrica",

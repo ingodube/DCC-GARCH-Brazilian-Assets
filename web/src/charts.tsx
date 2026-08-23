@@ -30,11 +30,11 @@ function zoomBounds(x: { min: number; max: number }, y: { min: number; max: numb
 export function WealthChart({ core, family, language }: { core: CoreData; family: ScenarioFamily; language: Language }) {
   const traces: Data[] = core.models.map((model) => ({
     type: "scatter", mode: "lines", name: model, x: [core.dates[0], ...core.dates], y: [0, ...family.results[model].daily.map((row) => row.wealth - 1)],
-    line: { color: MODEL_COLORS[model], width: 2, dash: "solid" }, hovertemplate: `${model}<br>%{x}<br>%{y:.2%}<extra></extra>`,
+    line: { color: MODEL_COLORS[model], width: 2, dash: "solid" },
   }));
   traces.push(
-    { type: "scatter", mode: "lines", name: "CDI", x: [core.dates[0], ...core.dates], y: [0, ...core.benchmarks.CDI.map((value) => value - 1)], line: { color: "#7A7A7A", width: 1.5, dash: "dash" }, hovertemplate: "CDI<br>%{x}<br>%{y:.2%}<extra></extra>" },
-    { type: "scatter", mode: "lines", name: "IPCA+6%", x: [core.dates[0], ...core.dates], y: [0, ...core.benchmarks.IPCA_mais_6.map((value) => value - 1)], line: { color: "#8E6A8A", width: 1.5, dash: "dot" }, hovertemplate: "IPCA+6%<br>%{x}<br>%{y:.2%}<extra></extra>" },
+    { type: "scatter", mode: "lines", name: "CDI", x: [core.dates[0], ...core.dates], y: [0, ...core.benchmarks.CDI.map((value) => value - 1)], line: { color: "#7A7A7A", width: 1.5, dash: "dash" } },
+    { type: "scatter", mode: "lines", name: "IPCA+6%", x: [core.dates[0], ...core.dates], y: [0, ...core.benchmarks.IPCA_mais_6.map((value) => value - 1)], line: { color: "#8E6A8A", width: 1.5, dash: "dot" } },
   );
   const allY = [
     0,
@@ -42,7 +42,7 @@ export function WealthChart({ core, family, language }: { core: CoreData; family
     ...core.benchmarks.CDI.map((value) => value - 1),
     ...core.benchmarks.IPCA_mais_6.map((value) => value - 1),
   ];
-  return <InteractiveCartesianPlot chartId="wealth-chart" revisionKey={family.family_id} language={language} data={traces} bounds={zoomBounds(dateBounds(core.dates), numericBounds(allY, { includeZero: true }))} xKind="date" height={470} layout={{ ...baseLayout(470), title: { text: tr(language, "overview.wealth_title"), x: 0, xanchor: "left", font: { size: 18 } }, xaxis: { showgrid: false, linecolor: "#e7e9ed" }, yaxis: { title: { text: tr(language, "overview.wealth_y") }, tickformat: ".0%", gridcolor: "#e7e9ed" }, legend: { orientation: "h", y: -0.2, x: 0 } }} config={config} />;
+  return <InteractiveCartesianPlot chartId="wealth-chart" revisionKey={family.family_id} language={language} data={traces} bounds={zoomBounds(dateBounds(core.dates), numericBounds(allY, { includeZero: true }))} xKind="date" interactionMode="time-series" height={470} layout={{ ...baseLayout(470), hovermode: "x unified", hoverdistance: -1, title: { text: tr(language, "overview.wealth_title"), x: 0, xanchor: "left", font: { size: 18 } }, xaxis: { showgrid: false, linecolor: "#e7e9ed", hoverformat: language === "pt-BR" ? "%d/%m/%Y" : "%b %d, %Y", showspikes: true, spikemode: "across", spikesnap: "hovered data", spikecolor: "#697386", spikedash: "dot", spikethickness: 1 }, yaxis: { title: { text: tr(language, "overview.wealth_y") }, tickformat: ".0%", hoverformat: ".2%", gridcolor: "#e7e9ed" }, legend: { orientation: "h", y: -0.2, x: 0 } }} config={config} />;
 }
 
 export function PerformanceChart({ core, family, language }: { core: CoreData; family: ScenarioFamily; language: Language }) {
