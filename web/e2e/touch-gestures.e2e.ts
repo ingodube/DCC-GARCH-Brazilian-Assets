@@ -51,29 +51,37 @@ const implementations = apps.flatMap((app) => ["en", "pt-BR"].map((locale) => ({
   url: `${app.baseUrl}${locale}`,
 })));
 
-for (const implementation of implementations) test(`${implementation.name}: pinch, horizontal navigation and unified inspection coexist on a real touch stream`, async ({ page, context }) => {
-  await page.goto(implementation.url);
-  const plot = page.locator('[data-chart-id="wealth-chart"] .nsewdrag');
-  await expect(plot).toBeVisible();
-  await plot.scrollIntoViewIfNeeded();
-  const client = await context.newCDPSession(page);
-  await client.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 2 });
+for (const implementation of implementations) {
+  test(`${implementation.name}: one-finger vertical movement remains native page scrolling`, async ({ page, context }) => {
+    await page.goto(implementation.url);
+    const plot = page.locator('[data-chart-id="wealth-chart"] .nsewdrag');
+    await expect(plot).toBeVisible();
+    await plot.evaluate((element) => element.scrollIntoView({ block: "center" }));
+    const client = await context.newCDPSession(page);
+    await client.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 2 });
+    const scrollBox = await plot.boundingBox();
+    expect(scrollBox).not.toBeNull();
+    const scrollBefore = await page.evaluate(() => window.scrollY);
+    const scrollMaximum = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+    const moveDown = scrollBefore > Math.max(50, scrollMaximum * 0.1);
+    await dispatchTouch(client, "touchStart", [{ id: 1, x: scrollBox!.x + scrollBox!.width * 0.5, y: scrollBox!.y + scrollBox!.height * 0.45 }]);
+    await dispatchTouch(client, "touchMove", [{
+      id: 1,
+      x: scrollBox!.x + scrollBox!.width * 0.5,
+      y: scrollBox!.y + scrollBox!.height * (moveDown ? 0.75 : 0.15),
+    }]);
+    await dispatchTouch(client, "touchEnd", []);
+    await expect.poll(() => page.evaluate(() => window.scrollY), { timeout: 3_000 }).not.toBe(scrollBefore);
+  });
 
-  const scrollBox = await plot.boundingBox();
-  expect(scrollBox).not.toBeNull();
-  const scrollBefore = await page.evaluate(() => window.scrollY);
-  const scrollMaximum = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
-  const moveDown = scrollBefore > Math.max(50, scrollMaximum * 0.1);
-  await dispatchTouch(client, "touchStart", [{ id: 1, x: scrollBox!.x + scrollBox!.width * 0.5, y: scrollBox!.y + scrollBox!.height * 0.45 }]);
-  await dispatchTouch(client, "touchMove", [{
-    id: 1,
-    x: scrollBox!.x + scrollBox!.width * 0.5,
-    y: scrollBox!.y + scrollBox!.height * (moveDown ? 0.75 : 0.15),
-  }]);
-  await dispatchTouch(client, "touchEnd", []);
-  await expect.poll(() => page.evaluate(() => window.scrollY), { timeout: 3_000 }).not.toBe(scrollBefore);
-  await plot.evaluate((element) => element.scrollIntoView({ block: "center" }));
-  await page.waitForTimeout(100);
+  test(`${implementation.name}: pinch, horizontal navigation and unified inspection coexist on a real touch stream`, async ({ page, context }) => {
+    await page.goto(implementation.url);
+    const plot = page.locator('[data-chart-id="wealth-chart"] .nsewdrag');
+    await expect(plot).toBeVisible();
+    await plot.evaluate((element) => element.scrollIntoView({ block: "center" }));
+    await page.waitForTimeout(100);
+    const client = await context.newCDPSession(page);
+    await client.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 2 });
   const box = await plot.boundingBox();
   expect(box).not.toBeNull();
   const area = box!;
@@ -146,6 +154,7 @@ for (const implementation of implementations) test(`${implementation.name}: pinc
   expect(panned.y[0]).toBeCloseTo(compressed.y[0]);
   expect(panned.y[1]).toBeCloseTo(compressed.y[1]);
 
+  await page.waitForTimeout(400);
   await dispatchTouch(client, "touchStart", [{ id: 9, x: area.x + area.width * 0.5, y }]);
   await dispatchTouch(client, "touchEnd", []);
   await expect(page.locator('[data-chart-id="wealth-chart"] .hoverlayer')).toContainText("Markowitz");
@@ -157,4 +166,5 @@ for (const implementation of implementations) test(`${implementation.name}: pinc
   expect(Math.abs(reset.x[1] - initial.x[1])).toBeLessThan(24 * 60 * 60 * 1000);
   expect(reset.y[0]).toBeCloseTo(initial.y[0]);
   expect(reset.y[1]).toBeCloseTo(initial.y[1]);
-});
+  });
+}
