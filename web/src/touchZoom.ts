@@ -38,6 +38,15 @@ export interface PinchZoomOptions {
   setDragMode: (enabled: boolean) => void;
 }
 
+export interface PlotlyRangeUpdate {
+  "xaxis.range[0]": number | string;
+  "xaxis.range[1]": number | string;
+  "xaxis.autorange": false;
+  "yaxis.range[0]": number;
+  "yaxis.range[1]": number;
+  "yaxis.autorange": false;
+}
+
 const MAX_ZOOM = 100;
 
 function clamp(value: number, minimum: number, maximum: number): number {
@@ -141,6 +150,23 @@ export function dateBounds(values: string[]): NumericRange {
 
 export function categoryBounds(count: number): NumericRange {
   return { min: -0.5, max: Math.max(count - 0.5, 0.5) };
+}
+
+export function plotlyRangeUpdate(
+  ranges: Pick<ZoomBounds, "x" | "y">,
+  xKind: AxisKind,
+): PlotlyRangeUpdate {
+  const xRange: [number | string, number | string] = xKind === "date"
+    ? [new Date(ranges.x.min).toISOString(), new Date(ranges.x.max).toISOString()]
+    : [ranges.x.min, ranges.x.max];
+  return {
+    "xaxis.range[0]": xRange[0],
+    "xaxis.range[1]": xRange[1],
+    "xaxis.autorange": false,
+    "yaxis.range[0]": ranges.y.min,
+    "yaxis.range[1]": ranges.y.max,
+    "yaxis.autorange": false,
+  };
 }
 
 function frameFromPointers(points: ScreenPoint[]): PinchFrame {

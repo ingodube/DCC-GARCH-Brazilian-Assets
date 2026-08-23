@@ -3,7 +3,7 @@ import createPlotlyComponent from "react-plotly.js/factory";
 import Plotly from "plotly.js-basic-dist-min";
 import type { Config, Data, Layout, PlotlyHTMLElement, PlotRelayoutEvent } from "plotly.js";
 import { tr } from "./i18n";
-import { attachPinchZoom, rangesEqual, type AxisKind, type NumericRange, type ZoomBounds } from "./touchZoom";
+import { attachPinchZoom, plotlyRangeUpdate, rangesEqual, type AxisKind, type NumericRange, type ZoomBounds } from "./touchZoom";
 import type { Language } from "./types";
 
 const Plot = createPlotlyComponent(Plotly);
@@ -89,10 +89,7 @@ export function InteractiveCartesianPlot({
     rangesRef.current = cloneRanges(bounds);
     setZoomed(false);
     if (!graph) return;
-    void Plotly.relayout(graph, {
-      xaxis: { range: serializeRange(bounds.x, xKind), autorange: false },
-      yaxis: { range: serializeRange(bounds.y, "number"), autorange: false },
-    });
+    void Plotly.relayout(graph, plotlyRangeUpdate(bounds, xKind) as unknown as Partial<Layout>);
   };
 
   useEffect(() => {
@@ -110,10 +107,7 @@ export function InteractiveCartesianPlot({
       applyRanges: (ranges) => {
         rangesRef.current = ranges;
         setZoomed(!rangesEqual(ranges, bounds));
-        void Plotly.relayout(graphElement, {
-          xaxis: { range: serializeRange(ranges.x, xKind), autorange: false },
-          yaxis: { range: serializeRange(ranges.y, "number"), autorange: false },
-        });
+        void Plotly.relayout(graphElement, plotlyRangeUpdate(ranges, xKind) as unknown as Partial<Layout>);
       },
       setDragMode: (enabled) => { void Plotly.relayout(graphElement, { dragmode: enabled ? "zoom" : false }); },
     });

@@ -1,4 +1,4 @@
-import { attachPinchZoom, rangesEqual, type AxisKind, type NumericRange, type ZoomBounds } from "./touchZoom";
+import { attachPinchZoom, plotlyRangeUpdate, rangesEqual, type AxisKind, type ZoomBounds } from "./touchZoom";
 
 interface DashPlotElement extends HTMLElement {
   on: (event: string, handler: (payload: Record<string, unknown>) => void) => void;
@@ -24,15 +24,8 @@ function cloneRanges(bounds: ZoomBounds): Pick<ZoomBounds, "x" | "y"> {
   return { x: { ...bounds.x }, y: { ...bounds.y } };
 }
 
-function serialized(range: NumericRange, kind: AxisKind): [number | string, number | string] {
-  return kind === "date" ? [new Date(range.min).toISOString(), new Date(range.max).toISOString()] : [range.min, range.max];
-}
-
 function apply(graph: HTMLElement, ranges: Pick<ZoomBounds, "x" | "y">, xKind: AxisKind): void {
-  void window.Plotly.relayout(graph, {
-    xaxis: { range: serialized(ranges.x, xKind), autorange: false },
-    yaxis: { range: serialized(ranges.y, "number"), autorange: false },
-  });
+  void window.Plotly.relayout(graph, plotlyRangeUpdate(ranges, xKind));
 }
 
 function value(input: unknown, kind: AxisKind): number | null {

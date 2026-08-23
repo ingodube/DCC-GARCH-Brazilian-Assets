@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculatePinchRanges, dateBounds, rangesEqual, type ZoomBounds } from "./touchZoom";
+import { calculatePinchRanges, dateBounds, plotlyRangeUpdate, rangesEqual, type ZoomBounds } from "./touchZoom";
 
 const bounds: ZoomBounds = {
   x: { min: 0, max: 100 },
@@ -67,5 +67,24 @@ describe("dateBounds", () => {
     expect(result.max).toBeGreaterThan(result.min);
     expect(result.min).toBeLessThan(Date.parse("2025-01-02"));
     expect(result.max).toBeGreaterThan(Date.parse("2025-01-02"));
+  });
+});
+
+describe("plotlyRangeUpdate", () => {
+  it("updates only range leaves so Plotly keeps percentage tick formatting", () => {
+    const update = plotlyRangeUpdate(
+      { x: { min: Date.parse("2025-03-01"), max: Date.parse("2025-08-01") }, y: { min: 0.04, max: 0.18 } },
+      "date",
+    );
+    expect(update).toEqual({
+      "xaxis.range[0]": "2025-03-01T00:00:00.000Z",
+      "xaxis.range[1]": "2025-08-01T00:00:00.000Z",
+      "xaxis.autorange": false,
+      "yaxis.range[0]": 0.04,
+      "yaxis.range[1]": 0.18,
+      "yaxis.autorange": false,
+    });
+    expect(update).not.toHaveProperty("xaxis");
+    expect(update).not.toHaveProperty("yaxis");
   });
 });
