@@ -49,6 +49,24 @@ function cloneRanges(bounds: ZoomBounds): Pick<ZoomBounds, "x" | "y"> {
   return { x: { ...bounds.x }, y: { ...bounds.y } };
 }
 
+function renderedRanges(
+  graph: PlotlyHTMLElement,
+  xKind: AxisKind,
+  fallback: Pick<ZoomBounds, "x" | "y">,
+): Pick<ZoomBounds, "x" | "y"> {
+  const fullLayout = (graph as unknown as {
+    _fullLayout?: { xaxis?: { range?: unknown[] }; yaxis?: { range?: unknown[] } };
+  })._fullLayout;
+  const xMin = numericValue(fullLayout?.xaxis?.range?.[0], xKind);
+  const xMax = numericValue(fullLayout?.xaxis?.range?.[1], xKind);
+  const yMin = numericValue(fullLayout?.yaxis?.range?.[0], "number");
+  const yMax = numericValue(fullLayout?.yaxis?.range?.[1], "number");
+  return {
+    x: xMin !== null && xMax !== null ? { min: xMin, max: xMax } : { ...fallback.x },
+    y: yMin !== null && yMax !== null ? { min: yMin, max: yMax } : { ...fallback.y },
+  };
+}
+
 function serializeRange(range: NumericRange, kind: AxisKind): [number | string, number | string] {
   return kind === "date"
     ? [new Date(range.min).toISOString(), new Date(range.max).toISOString()]
@@ -88,14 +106,18 @@ function rangesFromRelayout(
 }
 
 export function InteractiveCartesianPlot({
-  chartId, revisionKey, language, data, layout, config, bounds, xKind, height, interactionMode = "pinch",
+  chartId, revisionKey, language, data, layout, config, bounds, xKind, height, interactionMode = "none",
 }: InteractiveCartesianPlotProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const graphRef = useRef<PlotlyHTMLElement | null>(null);
   const revisionRef = useRef("");
   const boundsKey = `${bounds.x.min}:${bounds.x.max}:${bounds.y.min}:${bounds.y.max}`;
+  const viewKey = `${revisionKey}:${boundsKey}`;
   const boundsKeyRef = useRef("");
   const rangesRef = useRef(cloneRanges(bounds));
+  const initialViewRef = useRef(cloneRanges(bounds));
+  const initialBoundsRef = useRef<ZoomBounds>({ ...bounds, ...cloneRanges(bounds) });
+  const capturedViewKeyRef = useRef("");
   const selectedXRef = useRef<number | null>(null);
   const [graphElement, setGraphElement] = useState<PlotlyHTMLElement | null>(null);
   const [zoomed, setZoomed] = useState(false);
@@ -104,7 +126,21 @@ export function InteractiveCartesianPlot({
     revisionRef.current = revisionKey;
     boundsKeyRef.current = boundsKey;
     rangesRef.current = cloneRanges(bounds);
+    initialViewRef.current = cloneRanges(bounds);
+    initialBoundsRef.current = { ...bounds, ...cloneRanges(bounds) };
   }
+
+  const captureInitialView = useCallback((graph: PlotlyHTMLElement) => {
+    if (capturedViewKeyRef.current === viewKey) return;
+    const captured = renderedRanges(graph, xKind, bounds);
+    capturedViewKeyRef.current = viewKey;
+    initialViewRef.current = cloneRanges({ ...bounds, ...captured });
+    initialBoundsRef.current.x = { ...captured.x };
+    initialBoundsRef.current.y = { ...captured.y };
+    initialBoundsRef.current.xMinSpan = bounds.xMinSpan;
+    initialBoundsRef.current.yMinSpan = bounds.yMinSpan;
+    rangesRef.current = cloneRanges({ ...bounds, ...captured });
+  }, [bounds, viewKey, xKind]);
 
   const plotArea = useCallback(() => {
     const graph = graphRef.current;
@@ -151,11 +187,12 @@ export function InteractiveCartesianPlot({
 
   const resetZoom = () => {
     const graph = graphRef.current;
-    rangesRef.current = cloneRanges(bounds);
+    const initialView = initialViewRef.current;
+    rangesRef.current = cloneRanges({ ...bounds, ...initialView });
     setZoomed(false);
     clearInspection();
     if (!graph) return;
-    void Plotly.relayout(graph, plotlyRangeUpdate(bounds, xKind) as unknown as Partial<Layout>);
+    void Plotly.relayout(graph, plotlyRangeUpdate(initialView, xKind) as unknown as Partial<Layout>);
   };
 
   useEffect(() => {
@@ -163,13 +200,13 @@ export function InteractiveCartesianPlot({
     if (!container || !graphElement) return undefined;
     return attachTouchInteractions({
       container,
-      bounds,
+      bounds: initialBoundsRef.current,
       interactionMode,
       getRanges: () => rangesRef.current,
       plotArea,
       applyRanges: (ranges) => {
         rangesRef.current = ranges;
-        setZoomed(!rangesEqual(ranges, bounds));
+        setZoomed(!rangesEqual(ranges, initialViewRef.current));
         void Plotly.relayout(graphElement, plotlyRangeUpdate(ranges, xKind) as unknown as Partial<Layout>)
           .then(() => renderInspection());
       },
@@ -187,7 +224,12 @@ export function InteractiveCartesianPlot({
     yaxis: { ...layout.yaxis, range: serializeRange(rangesRef.current.y, "number"), autorange: false },
   }), [layout, revisionKey, xKind]);
 
-  return <div ref={containerRef} className="interactive-plot" data-chart-id={chartId}>
+  return <div
+    ref={containerRef}
+    className="interactive-plot"
+    data-chart-id={chartId}
+    data-touch-mode={interactionMode}
+  >
     <div className="zoom-toolbar">
       <button
         type="button"
@@ -208,20 +250,25 @@ export function InteractiveCartesianPlot({
       useResizeHandler
       onInitialized={(_figure, graph) => {
         const element = graph as PlotlyHTMLElement;
+        captureInitialView(element);
         graphRef.current = element;
         setGraphElement(element);
       }}
       onUpdate={(_figure, graph) => {
-        graphRef.current = graph as PlotlyHTMLElement;
+        const element = graph as PlotlyHTMLElement;
+        captureInitialView(element);
+        graphRef.current = element;
         window.requestAnimationFrame(renderInspection);
       }}
       onDoubleClick={clearInspection}
       onRelayout={(event) => {
-        const next = rangesFromRelayout(event, rangesRef.current, bounds, xKind);
+        const next = rangesFromRelayout(event, rangesRef.current, initialBoundsRef.current, xKind);
         rangesRef.current = next;
-        setZoomed(!rangesEqual(next, bounds));
+        setZoomed(!rangesEqual(next, initialViewRef.current));
       }}
     />
-    <span className="sr-only">{tr(language, interactionMode === "time-series" ? "chart.time_series_touch_instruction" : "chart.pinch_instruction")}</span>
+    {interactionMode === "time-series"
+      ? <span className="sr-only">{tr(language, "chart.time_series_touch_instruction")}</span>
+      : null}
   </div>;
 }

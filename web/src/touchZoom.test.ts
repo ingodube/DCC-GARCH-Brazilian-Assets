@@ -46,6 +46,30 @@ describe("calculatePinchRanges", () => {
     expect(rangesEqual(result, bounds)).toBe(true);
   });
 
+  it("returns exactly to the captured initial view when fingers close", () => {
+    const initialView: ZoomBounds = {
+      x: { min: 10, max: 110 },
+      y: { min: -0.04, max: 0.26 },
+      xMinSpan: 1,
+      yMinSpan: 0.003,
+    };
+    const zoomed = calculatePinchRanges(
+      start,
+      { first: { x: 0, y: 50 }, second: { x: 100, y: 50 } },
+      { x: initialView.x, y: initialView.y },
+      initialView,
+      area,
+    );
+    const restored = calculatePinchRanges(
+      { first: { x: 20, y: 50 }, second: { x: 80, y: 50 } },
+      { first: { x: 47, y: 50 }, second: { x: 53, y: 50 } },
+      zoomed,
+      initialView,
+      area,
+    );
+    expect(restored).toEqual({ x: initialView.x, y: initialView.y });
+  });
+
   it("uses movement of the two-finger center to reposition the view", () => {
     const result = calculatePinchRanges(
       start,

@@ -119,7 +119,7 @@ def test_allocation_and_risk_have_one_localized_shared_legend():
             assert swatch_style["marginRight"] == "7px"
 
 
-def test_cartesian_graphs_have_touch_zoom_and_doughnuts_do_not():
+def test_only_cumulative_return_enables_touch_zoom():
     dashboard = importlib.import_module("app")
     family = dashboard.run_scenario_family(dashboard.default_request()).to_payload()
     overview = dashboard.render_page("en", "overview", family)
@@ -156,9 +156,9 @@ def test_cartesian_graphs_have_touch_zoom_and_doughnuts_do_not():
     overview_wrapper = components_by_class(overview, "interactive-plot")[0]
     performance_wrapper = components_by_class(performance, "interactive-plot")[0]
     assert overview_wrapper.to_plotly_json()["props"]["data-touch-mode"] == "time-series"
-    assert performance_wrapper.to_plotly_json()["props"]["data-touch-mode"] == "pinch"
+    assert performance_wrapper.to_plotly_json()["props"]["data-touch-mode"] == "none"
     assert all(
-        wrapper.to_plotly_json()["props"]["data-touch-mode"] == "pinch"
+        wrapper.to_plotly_json()["props"]["data-touch-mode"] == "none"
         for wrapper in components_by_class(risk, "interactive-plot")
     )
 

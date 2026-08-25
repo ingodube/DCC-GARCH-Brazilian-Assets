@@ -15,7 +15,11 @@ import {
 interface DashPlotElement extends HTMLElement {
   on: (event: string, handler: (payload: Record<string, unknown>) => void) => void;
   data?: XSeries[];
-  _fullLayout?: { _hoverlayer?: unknown };
+  _fullLayout?: {
+    _hoverlayer?: unknown;
+    xaxis?: { range?: unknown[] };
+    yaxis?: { range?: unknown[] };
+  };
 }
 
 interface PlotlyApi {
@@ -31,6 +35,7 @@ declare global {
 }
 
 interface StoredView {
+  initialView: Pick<ZoomBounds, "x" | "y">;
   ranges: Pick<ZoomBounds, "x" | "y">;
   zoomed: boolean;
   selectedX: number | null;
@@ -55,6 +60,21 @@ function value(input: unknown, kind: AxisKind): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
+function renderedRanges(
+  graph: DashPlotElement,
+  xKind: AxisKind,
+  fallback: Pick<ZoomBounds, "x" | "y">,
+): Pick<ZoomBounds, "x" | "y"> {
+  const xMin = value(graph._fullLayout?.xaxis?.range?.[0], xKind);
+  const xMax = value(graph._fullLayout?.xaxis?.range?.[1], xKind);
+  const yMin = value(graph._fullLayout?.yaxis?.range?.[0], "number");
+  const yMax = value(graph._fullLayout?.yaxis?.range?.[1], "number");
+  return {
+    x: xMin !== null && xMax !== null ? { min: xMin, max: xMax } : { ...fallback.x },
+    y: yMin !== null && yMax !== null ? { min: yMin, max: yMax } : { ...fallback.y },
+  };
+}
+
 function attach(wrapper: HTMLElement): void {
   if (attached.has(wrapper)) return;
   const graph = wrapper.querySelector<DashPlotElement>(".js-plotly-plot");
@@ -62,15 +82,18 @@ function attach(wrapper: HTMLElement): void {
   const chartId = wrapper.dataset.chartId;
   const revision = wrapper.dataset.zoomRevision;
   const rawBounds = wrapper.dataset.zoomBounds;
-  const interactionMode = (wrapper.dataset.touchMode ?? "pinch") as InteractionMode;
+  const interactionMode = (wrapper.dataset.touchMode ?? "none") as InteractionMode;
   if (!graph || !button || !chartId || !revision || !rawBounds || !window.Plotly) return;
   attached.add(wrapper);
   const bounds = JSON.parse(rawBounds) as ZoomBounds & { xKind: AxisKind };
   const xKind = bounds.xKind;
   const key = `${chartId}:${revision}`;
   for (const existing of [...registry.keys()]) if (existing.startsWith(`${chartId}:`) && existing !== key) registry.delete(existing);
-  let current = registry.get(key)?.ranges ?? cloneRanges(bounds);
-  let selectedX = registry.get(key)?.selectedX ?? null;
+  const stored = registry.get(key);
+  const initialView = stored?.initialView ?? renderedRanges(graph, xKind, bounds);
+  const interactionBounds: ZoomBounds = { ...bounds, ...cloneRanges({ ...bounds, ...initialView }) };
+  let current = stored?.ranges ?? cloneRanges({ ...bounds, ...initialView });
+  let selectedX = stored?.selectedX ?? null;
   const plotArea = () => {
     const area = graph.querySelector<SVGElement>(".nsewdrag")?.getBoundingClientRect() ?? graph.getBoundingClientRect();
     return { left: area.left, top: area.top, width: area.width, height: area.height };
@@ -90,11 +113,11 @@ function attach(wrapper: HTMLElement): void {
   };
 
   const updateButton = () => {
-    const zoomed = !rangesEqual(current, bounds);
+    const zoomed = !rangesEqual(current, initialView);
     button.classList.toggle("is-visible", zoomed);
     button.disabled = !zoomed;
     button.tabIndex = zoomed ? 0 : -1;
-    registry.set(key, { ranges: current, zoomed, selectedX });
+    registry.set(key, { initialView, ranges: current, zoomed, selectedX });
   };
   const clearInspection = () => {
     selectedX = null;
@@ -114,12 +137,12 @@ function attach(wrapper: HTMLElement): void {
   };
   button.addEventListener("click", () => {
     clearInspection();
-    updateRanges(cloneRanges(bounds));
+    updateRanges(cloneRanges({ ...bounds, ...initialView }));
   });
   graph.on("plotly_relayout", (event) => {
     const next = { x: { ...current.x }, y: { ...current.y } };
-    if (event["xaxis.autorange"] === true) next.x = { ...bounds.x };
-    if (event["yaxis.autorange"] === true) next.y = { ...bounds.y };
+    if (event["xaxis.autorange"] === true) next.x = { ...initialView.x };
+    if (event["yaxis.autorange"] === true) next.y = { ...initialView.y };
     const xMin = value(event["xaxis.range[0]"], xKind);
     const xMax = value(event["xaxis.range[1]"], xKind);
     const yMin = value(event["yaxis.range[0]"], "number");
@@ -133,7 +156,7 @@ function attach(wrapper: HTMLElement): void {
   graph.on("plotly_doubleclick", clearInspection);
   const detach = attachTouchInteractions({
     container: wrapper,
-    bounds,
+    bounds: interactionBounds,
     interactionMode,
     getRanges: () => current,
     plotArea,
@@ -144,7 +167,7 @@ function attach(wrapper: HTMLElement): void {
   });
   detachByWrapper.set(wrapper, detach);
   updateButton();
-  if (registry.has(key) && !rangesEqual(current, bounds)) void apply(graph, current, xKind).then(renderInspection);
+  if (stored && !rangesEqual(current, initialView)) void apply(graph, current, xKind).then(renderInspection);
   else window.requestAnimationFrame(renderInspection);
 }
 

@@ -58,6 +58,7 @@ describe("attachTouchInteractions", () => {
     const detach = attachTouchInteractions({
       container,
       bounds,
+      interactionMode: "time-series",
       getRanges: () => ({ x: bounds.x, y: bounds.y }),
       plotArea: () => ({ left: 0, top: 0, width: 100, height: 100 }),
       applyRanges,
@@ -75,6 +76,7 @@ describe("attachTouchInteractions", () => {
     const detach = attachTouchInteractions({
       container,
       bounds,
+      interactionMode: "time-series",
       getRanges: () => ({ x: bounds.x, y: bounds.y }),
       plotArea: () => ({ left: 0, top: 0, width: 100, height: 100 }),
       applyRanges,
@@ -105,6 +107,7 @@ describe("attachTouchInteractions", () => {
     const detach = attachTouchInteractions({
       container,
       bounds,
+      interactionMode: "time-series",
       getRanges: () => ({ x: bounds.x, y: bounds.y }),
       plotArea: () => ({ left: 0, top: 0, width: 100, height: 100 }),
       applyRanges,
@@ -126,12 +129,65 @@ describe("attachTouchInteractions", () => {
     detach();
   });
 
+  it("does not zoom when touchscreen interaction is not explicitly enabled", () => {
+    const container = document.createElement("div");
+    const applyRanges = vi.fn();
+    const detach = attachTouchInteractions({
+      container,
+      bounds,
+      interactionMode: "none",
+      getRanges: () => ({ x: bounds.x, y: bounds.y }),
+      plotArea: () => ({ left: 0, top: 0, width: 100, height: 100 }),
+      applyRanges,
+      setDragMode: vi.fn(),
+    });
+    dispatchTouch(container, "touchstart", [
+      { identifier: 1, clientX: 25, clientY: 50 },
+      { identifier: 2, clientX: 75, clientY: 50 },
+    ]);
+    const move = dispatchTouch(container, "touchmove", [
+      { identifier: 1, clientX: 0, clientY: 50 },
+      { identifier: 2, clientX: 100, clientY: 50 },
+    ]);
+    animationCallback?.(0);
+    expect(move.defaultPrevented).toBe(false);
+    expect(applyRanges).not.toHaveBeenCalled();
+    detach();
+  });
+
+  it("starts a pinch only when both fingers are inside the Cartesian plot area", () => {
+    const container = document.createElement("div");
+    const applyRanges = vi.fn();
+    const detach = attachTouchInteractions({
+      container,
+      bounds,
+      interactionMode: "time-series",
+      getRanges: () => ({ x: bounds.x, y: bounds.y }),
+      plotArea: () => ({ left: 20, top: 20, width: 60, height: 60 }),
+      applyRanges,
+      setDragMode: vi.fn(),
+    });
+    const start = dispatchTouch(container, "touchstart", [
+      { identifier: 1, clientX: 30, clientY: 50 },
+      { identifier: 2, clientX: 90, clientY: 50 },
+    ]);
+    dispatchTouch(container, "touchmove", [
+      { identifier: 1, clientX: 20, clientY: 50 },
+      { identifier: 2, clientX: 100, clientY: 50 },
+    ]);
+    animationCallback?.(0);
+    expect(start.defaultPrevented).toBe(false);
+    expect(applyRanges).not.toHaveBeenCalled();
+    detach();
+  });
+
   it("keeps the Touch Event pinch alive after the browser cancels Pointer Events", () => {
     const container = document.createElement("div");
     const applyRanges = vi.fn();
     const detach = attachTouchInteractions({
       container,
       bounds,
+      interactionMode: "time-series",
       getRanges: () => ({ x: bounds.x, y: bounds.y }),
       plotArea: () => ({ left: 0, top: 0, width: 100, height: 100 }),
       applyRanges,

@@ -29,8 +29,8 @@ async function dispatchTouch(
   });
 }
 
-async function ranges(page: Page): Promise<AxisRanges> {
-  return page.locator('[data-chart-id="wealth-chart"] .js-plotly-plot').evaluate((element) => {
+async function ranges(page: Page, chartId = "wealth-chart"): Promise<AxisRanges> {
+  return page.locator(`[data-chart-id="${chartId}"] .js-plotly-plot`).evaluate((element) => {
     const layout = (element as HTMLElement & {
       _fullLayout: { xaxis: { range: Array<number | string> }; yaxis: { range: number[] } };
     })._fullLayout;
@@ -50,6 +50,15 @@ const implementations = apps.flatMap((app) => ["en", "pt-BR"].map((locale) => ({
   artifactName: `${app.name.toLowerCase()}-${locale.toLowerCase()}`,
   url: `${app.baseUrl}${locale}`,
 })));
+const visualViewports = [
+  { name: "1920x1080", width: 1920, height: 1080 },
+  { name: "1440x900", width: 1440, height: 900 },
+  { name: "1366x768", width: 1366, height: 768 },
+  { name: "768x1024", width: 768, height: 1024 },
+  { name: "390x844", width: 390, height: 844 },
+  { name: "1366x768 at 125%", width: 1093, height: 614 },
+  { name: "1366x768 at 150%", width: 911, height: 512 },
+];
 
 for (const implementation of implementations) {
   test(`${implementation.name}: one-finger vertical movement remains native page scrolling`, async ({ page, context }) => {
@@ -98,7 +107,14 @@ for (const implementation of implementations) {
   ]);
   await page.waitForTimeout(50);
   await dispatchTouch(client, "touchEnd", []);
-  await expect(page.locator('[data-chart-id="wealth-chart"] .zoom-reset')).toBeVisible();
+  const resetControl = page.locator('[data-chart-id="wealth-chart"] .zoom-reset');
+  await expect(resetControl).toBeVisible();
+  const resetBox = await resetControl.boundingBox();
+  const viewport = page.viewportSize();
+  expect(resetBox).not.toBeNull();
+  expect(viewport).not.toBeNull();
+  expect(resetBox!.x).toBeGreaterThanOrEqual(0);
+  expect(resetBox!.x + resetBox!.width).toBeLessThanOrEqual(viewport!.width);
 
   const zoomed = await ranges(page);
   expect(zoomed.x[1] - zoomed.x[0]).toBeLessThan(initial.x[1] - initial.x[0]);
@@ -160,11 +176,76 @@ for (const implementation of implementations) {
   await expect(page.locator('[data-chart-id="wealth-chart"] .hoverlayer')).toContainText("Markowitz");
   await expect(page.locator('[data-chart-id="wealth-chart"] .hoverlayer')).toContainText("IPCA+6%");
 
-  await page.locator('[data-chart-id="wealth-chart"] .zoom-reset').click();
-  const reset = await ranges(page);
-  expect(Math.abs(reset.x[0] - initial.x[0])).toBeLessThan(24 * 60 * 60 * 1000);
-  expect(Math.abs(reset.x[1] - initial.x[1])).toBeLessThan(24 * 60 * 60 * 1000);
-  expect(reset.y[0]).toBeCloseTo(initial.y[0]);
-  expect(reset.y[1]).toBeCloseTo(initial.y[1]);
+  await page.waitForTimeout(400);
+  await dispatchTouch(client, "touchStart", [
+    { id: 10, x: area.x + area.width * 0.2, y },
+    { id: 11, x: area.x + area.width * 0.8, y },
+  ]);
+  await dispatchTouch(client, "touchMove", [
+    { id: 10, x: area.x + area.width * 0.49, y },
+    { id: 11, x: area.x + area.width * 0.51, y },
+  ]);
+  await page.waitForTimeout(50);
+  await dispatchTouch(client, "touchEnd", []);
+  const restored = await ranges(page);
+  expect(Math.abs(restored.x[0] - initial.x[0])).toBeLessThan(1);
+  expect(Math.abs(restored.x[1] - initial.x[1])).toBeLessThan(1);
+  expect(restored.y[0]).toBeCloseTo(initial.y[0], 12);
+  expect(restored.y[1]).toBeCloseTo(initial.y[1], 12);
+  await expect(resetControl).toBeHidden();
+  });
+
+  test(`${implementation.name}: other Cartesian charts ignore touchscreen pinch`, async ({ page, context }) => {
+    await page.goto(implementation.url);
+    await page.locator(".main-nav button").nth(1).click();
+    const plot = page.locator('[data-chart-id="performance-chart"] .nsewdrag');
+    await expect(plot).toBeVisible();
+    await plot.evaluate((element) => element.scrollIntoView({ block: "center" }));
+    const box = await plot.boundingBox();
+    expect(box).not.toBeNull();
+    const area = box!;
+    const initial = await ranges(page, "performance-chart");
+    const client = await context.newCDPSession(page);
+    await client.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 2 });
+    const y = area.y + area.height * 0.5;
+    await dispatchTouch(client, "touchStart", [
+      { id: 20, x: area.x + area.width * 0.4, y },
+      { id: 21, x: area.x + area.width * 0.6, y },
+    ]);
+    await dispatchTouch(client, "touchMove", [
+      { id: 20, x: area.x + area.width * 0.2, y },
+      { id: 21, x: area.x + area.width * 0.8, y },
+    ]);
+    await page.waitForTimeout(50);
+    await dispatchTouch(client, "touchEnd", []);
+    const after = await ranges(page, "performance-chart");
+    expect(after).toEqual(initial);
+    await expect(page.locator('[data-chart-id="performance-chart"] .zoom-reset')).toBeHidden();
+  });
+
+  test(`${implementation.name}: cumulative-return layout remains contained across the visual matrix`, async ({ page }) => {
+    for (const viewport of visualViewports) {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await page.goto(implementation.url);
+      const plot = page.locator('[data-chart-id="wealth-chart"] .js-plotly-plot');
+      await expect(plot, viewport.name).toBeVisible();
+      const containment = await page.evaluate(() => {
+        const root = document.documentElement;
+        const chart = document.querySelector<HTMLElement>('[data-chart-id="wealth-chart"]');
+        const rectangle = chart?.getBoundingClientRect();
+        return {
+          documentWidth: root.scrollWidth,
+          viewportWidth: root.clientWidth,
+          chartLeft: rectangle?.left ?? -1,
+          chartRight: rectangle?.right ?? Number.POSITIVE_INFINITY,
+        };
+      });
+      expect(containment.documentWidth, viewport.name).toBeLessThanOrEqual(containment.viewportWidth + 1);
+      expect(containment.chartLeft, viewport.name).toBeGreaterThanOrEqual(-8);
+      expect(containment.chartRight, viewport.name).toBeLessThanOrEqual(containment.viewportWidth + 8);
+      const yTicks = await page.locator('[data-chart-id="wealth-chart"] .ytick text').allTextContents();
+      expect(yTicks.length, viewport.name).toBeGreaterThan(2);
+      expect(yTicks.every((tick) => tick.endsWith("%")), viewport.name).toBe(true);
+    }
   });
 }

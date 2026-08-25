@@ -1,5 +1,5 @@
 export type AxisKind = "number" | "date" | "category";
-export type InteractionMode = "pinch" | "time-series";
+export type InteractionMode = "none" | "time-series";
 
 export interface NumericRange {
   min: number;
@@ -73,6 +73,13 @@ function distance(frame: PinchFrame): number {
 
 function center(frame: PinchFrame): ScreenPoint {
   return { x: (frame.first.x + frame.second.x) / 2, y: (frame.first.y + frame.second.y) / 2 };
+}
+
+function pointInsideArea(point: ScreenPoint, area: PlotArea): boolean {
+  return point.x >= area.left
+    && point.x <= area.left + area.width
+    && point.y >= area.top
+    && point.y <= area.top + area.height;
 }
 
 function constrainedRange(min: number, span: number, full: NumericRange): NumericRange {
@@ -185,7 +192,7 @@ export function hoverPointsAtX(series: readonly XSeries[], target: number, kind:
 
 export function rangesEqual(
   ranges: Pick<ZoomBounds, "x" | "y">,
-  bounds: ZoomBounds,
+  bounds: Pick<ZoomBounds, "x" | "y">,
   tolerance = 1e-7,
 ): boolean {
   const xSpan = Math.max(bounds.x.max - bounds.x.min, 1);
@@ -265,7 +272,7 @@ export function attachTouchInteractions(options: PinchZoomOptions): () => void {
   let singleDirection: "pending" | "horizontal" | "vertical" | null = null;
   let gestureHadMultiplePointers = false;
   let touchPinchActive = false;
-  const interactionMode = options.interactionMode ?? "pinch";
+  const interactionMode = options.interactionMode ?? "none";
 
   const setDragMode = (enabled: boolean) => {
     if (dragEnabled === enabled) return;
@@ -346,7 +353,9 @@ export function attachTouchInteractions(options: PinchZoomOptions): () => void {
     setDragMode(false);
     const point = { x: event.clientX, y: event.clientY };
     activePointers.set(event.pointerId, point);
-    if (activePointers.size === 1 && interactionMode === "time-series") beginSingle(event.pointerId, point);
+    if (activePointers.size === 1 && interactionMode === "time-series" && pointInsideArea(point, options.plotArea())) {
+      beginSingle(event.pointerId, point);
+    }
     if (activePointers.size === 2) {
       gestureHadMultiplePointers = true;
       resetSingle();
@@ -376,7 +385,9 @@ export function attachTouchInteractions(options: PinchZoomOptions): () => void {
   const touchPoints = (event: TouchEvent): ScreenPoint[] => [...event.touches].map((touch) => ({ x: touch.clientX, y: touch.clientY }));
   const touchStart = (event: TouchEvent) => {
     setDragMode(false);
-    if (event.touches.length >= 2) {
+    const points = touchPoints(event);
+    if (interactionMode === "time-series" && points.length >= 2
+      && points.slice(0, 2).every((point) => pointInsideArea(point, options.plotArea()))) {
       event.stopPropagation();
       event.preventDefault();
       touchPinchActive = true;
@@ -385,11 +396,12 @@ export function attachTouchInteractions(options: PinchZoomOptions): () => void {
       fallbackSingleStart = null;
       fallbackSingleRanges = null;
       fallbackSingleDirection = null;
-      begin(touchPoints(event));
+      begin(points);
       return;
     }
-    if (!supportsPointerEvents && event.touches.length === 1 && interactionMode === "time-series") {
-      fallbackSingleStart = touchPoints(event)[0];
+    if (!supportsPointerEvents && points.length === 1 && interactionMode === "time-series"
+      && pointInsideArea(points[0], options.plotArea())) {
+      fallbackSingleStart = points[0];
       fallbackSingleRanges = options.getRanges();
       fallbackSingleDirection = "pending";
     }

@@ -365,6 +365,7 @@ button, input, select { font: inherit; }
   .metric-number { font-size: 12px; }
   .method-visual-grid { grid-template-columns: 1fr; gap: 6px; }
   .figure-block { margin-left: -7px; width: calc(100% + 14px); }
+  .zoom-toolbar { margin-bottom: 0; }
   .allocation-shared-legend {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: 18px;

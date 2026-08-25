@@ -134,7 +134,7 @@ def graph(
     language: str | None = None,
     graph_id: str | None = None,
     revision: str | None = None,
-    interaction_mode: str = "pinch",
+    interaction_mode: str = "none",
 ) -> html.Div:
     config = {"displayModeBar": False, "responsive": True, "showTips": False}
     if graph_id is None:
@@ -162,14 +162,10 @@ def graph(
                 figure=figure,
                 config={**config, "doubleClick": "reset", "scrollZoom": False},
             ),
-            html.Span(
-                tr(
-                    language,
-                    "chart.time_series_touch_instruction"
-                    if interaction_mode == "time-series"
-                    else "chart.pinch_instruction",
-                ),
-                className="sr-only",
+            *(
+                [html.Span(tr(language, "chart.time_series_touch_instruction"), className="sr-only")]
+                if interaction_mode == "time-series"
+                else []
             ),
         ],
         className="figure-block interactive-plot",

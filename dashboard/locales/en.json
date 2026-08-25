@@ -112,7 +112,7 @@
   "chart.reset_zoom": "Reset zoom",
   "chart.reset_zoom_accessible": "Reset chart zoom",
   "chart.pinch_instruction": "On a touchscreen, use two fingers to zoom the chart. Move both fingers together to reposition the visible area.",
-  "chart.time_series_touch_instruction": "On a touchscreen, tap the chart to inspect all series at the nearest date. After zooming with two fingers, drag one finger horizontally to navigate through time; vertical movement continues to scroll the page.",
+  "chart.time_series_touch_instruction": "On a touchscreen, spread two fingers inside the cumulative-return plot to zoom in and bring them together to return toward the initial view. After zooming, drag one finger horizontally to navigate through time; vertical movement continues to scroll the page. Tap to inspect all series at the nearest date.",
   "download.csv": "Export results as CSV",
   "download.csv_description": "Downloads daily results for all four methods using stable English column names.",
   "table.metric": "Metric",
