@@ -24,6 +24,16 @@ The interface uses a warm-white canvas, navy/graphite typography and teal analyt
 - Keep the Plotly modebar hidden. Capture the first rendered ranges of each analytical family as the immutable initial view. Show a plain, localized reset-zoom control only after a range changes, with a stable 44×44 px touch target and no layout shift. Closing the fingers must stop exactly at that initial view and hide the control. Preserve the range across locale changes, but reset it for a new scenario or when leaving the analytical page.
 - Keep browser zoom enabled globally. Restrict `touch-action: pan-y` to interactive chart surfaces and intercept only two-touch gestures.
 
+## Author presentation
+
+Render one author presentation in the common shell, after the analytical content and before the research disclaimer on every page. Keep the header to the product title and language selector; do not restore the risk-calibration subtitle.
+
+The presentation uses a uniform pale background, a thin border, navy typography, teal underlined links and no shadow or gradient. Use a circular portrait, sentence-case attribution and a decorative, screen-reader-hidden σ² in its own grid column. On narrow screens place the portrait and symbol in a separate row above the biography so neither overlaps text. Links have a 44 px touch target and visible keyboard focus.
+
+React and Dash share `dashboard/assets/author-card.css`, the local portrait in `dashboard/assets/images/` and the bilingual locale catalogs. Bundle the portrait into the static site; never depend on an external image host. Translate the biography, attribution, image description and links. Keep the requested personal quotation in English in both catalogs and mark the blockquote with `lang="en"`. The quotation is intentionally identical across locales. Author rendering must not read or update analytical state.
+
+After changing the header, presentation structure or responsive styling, inspect bilingual screenshots before proceeding. Check the presentation on all five pages, below the complete content and above the disclaimer, with no page overflow, text clipping or ornament overlap.
+
 ## Regression matrix
 
 | State | Locale | Viewports |

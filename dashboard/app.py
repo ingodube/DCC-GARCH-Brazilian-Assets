@@ -518,6 +518,55 @@ def render_page(language: str, page: str, family_payload: dict) -> html.Section:
     return renderers.get(page, renderers["overview"])()
 
 
+def author_card(language: str) -> html.Div:
+    links = []
+    for key, url in (
+        ("author.github", "https://github.com/ingodube"),
+        ("author.linkedin", "https://www.linkedin.com/in/ingo-dube-ab5b68234/"),
+    ):
+        links.append(
+            html.A(
+                [
+                    tr(language, key),
+                    html.Span("↗", **{"aria-hidden": "true"}),
+                    html.Span(tr(language, "author.new_tab"), className="sr-only"),
+                ],
+                href=url,
+                target="_blank",
+                rel="noopener noreferrer",
+            )
+        )
+    return html.Div(
+        [
+            html.Img(
+                src=app.get_asset_url("images/ingo-dube-souza.png"),
+                width=128,
+                height=128,
+                alt=tr(language, "author.portrait_alt"),
+                className="author-portrait",
+            ),
+            html.Div(
+                [
+                    html.P(tr(language, "author.created_by"), className="author-label"),
+                    html.H2(tr(language, "author.name"), id="author-name"),
+                    html.Div(
+                        [
+                            html.P([tr(language, "author.education"), " ", html.Strong(tr(language, "author.university"))]),
+                            html.P([tr(language, "author.role"), " ", html.Strong(tr(language, "author.employer"))]),
+                        ],
+                        className="author-credentials",
+                    ),
+                    html.Blockquote(tr(language, "author.quote"), lang="en"),
+                    html.Div(links, className="author-links"),
+                ],
+                className="author-copy",
+            ),
+            html.Span("σ²", className="author-symbol", **{"aria-hidden": "true"}),
+        ],
+        className="author-card",
+    )
+
+
 def app_layout() -> html.Div:
     initial_family = run_scenario_family(default_request())
     return html.Div(
@@ -535,7 +584,6 @@ def app_layout() -> html.Div:
                     html.Div(
                         [
                             html.Div(id="app-title", children=tr(DEFAULT_LANGUAGE, "app.title"), className="brand"),
-                            html.Div(id="app-subtitle", className="brand-subtitle"),
                         ]
                     ),
                     html.Div(
@@ -660,6 +708,12 @@ def app_layout() -> html.Div:
                 id="app-body",
                 className="app-body",
             ),
+            html.Section(
+                author_card(DEFAULT_LANGUAGE),
+                id="author-section",
+                className="author-section",
+                **{"aria-labelledby": "author-name"},
+            ),
             html.Footer(id="disclaimer", className="app-footer"),
         ],
         id="app-shell",
@@ -701,7 +755,6 @@ def set_language(_interval: int, _en: int, _pt: int, search: str, stored_languag
 
 @callback(
     Output("app-title", "children"),
-    Output("app-subtitle", "children"),
     *[Output(f"nav-{name}", "children") for name in NAVIGATION],
     Output("scenario-title", "children"),
     Output("frequency-label", "children"),
@@ -746,7 +799,6 @@ def translate_shell(language: str):
     pt_class = "language-link active" if language == "pt-BR" else "language-link"
     return (
         tr(language, "app.title"),
-        tr(language, "app.subtitle"),
         *nav,
         tr(language, "scenario.title"),
         tr(language, "scenario.frequency"),
@@ -769,6 +821,11 @@ def translate_shell(language: str):
         tr(language, "accessibility.primary_navigation"),
         language,
     )
+
+
+@callback(Output("author-section", "children"), Input("language-store", "data"))
+def translate_author(language: str):
+    return author_card(language)
 
 
 @callback(

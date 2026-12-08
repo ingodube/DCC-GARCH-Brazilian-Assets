@@ -1,0 +1,77 @@
+/* Shared by Dash and React. Keep author styling independent of analytical layouts. */
+.author-section {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 0 36px 32px;
+}
+.author-card {
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr) 128px;
+  align-items: center;
+  gap: 32px;
+  padding: 32px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #f6f8f8;
+  color: var(--navy);
+}
+.author-portrait {
+  display: block;
+  width: 128px;
+  height: 128px;
+  object-fit: cover;
+  object-position: center 35%;
+  border-radius: 50%;
+  border: 4px solid #fff;
+}
+.author-copy { min-width: 0; max-width: 720px; }
+.author-label { margin: 0 0 5px; color: var(--muted); font-size: 12px; }
+.author-copy h2 { margin: 0 0 16px; font-size: 26px; font-weight: 600; line-height: 1.25; letter-spacing: -.02em; }
+.author-credentials p { margin: 0 0 6px; font-size: 14px; }
+.author-credentials strong { font-weight: 600; }
+.author-credentials p, .author-copy blockquote { text-align: justify; hyphens: auto; text-wrap: pretty; }
+.author-copy blockquote {
+  margin: 20px 0 16px;
+  padding: 0 0 0 16px;
+  border-left: 2px solid #9dbfc2;
+  font-family: Georgia, serif;
+  font-size: 18px;
+  font-style: italic;
+  line-height: 1.6;
+}
+.author-links { display: flex; flex-wrap: wrap; gap: 4px 24px; }
+.author-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  color: var(--teal);
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.author-links a:hover { color: var(--navy); }
+.author-links a:focus-visible { outline: 2px solid var(--teal); outline-offset: 4px; }
+.author-symbol { color: #d5e2e4; font-family: Georgia, serif; font-size: 100px; line-height: 1; text-align: center; white-space: nowrap; pointer-events: none; user-select: none; }
+
+@media (max-width: 1050px) {
+  .author-section { padding-left: 24px; padding-right: 24px; }
+  .author-card { grid-template-columns: 112px minmax(0, 1fr) 96px; gap: 24px; padding: 28px; }
+  .author-portrait { width: 112px; height: 112px; }
+  .author-symbol { font-size: 80px; }
+}
+@media (max-width: 780px) {
+  .author-section { padding: 0 18px 24px; }
+  .author-card { grid-template-columns: 96px minmax(0, 1fr) 80px; gap: 20px; padding: 24px; }
+  .author-portrait { width: 96px; height: 96px; }
+  .author-copy h2 { font-size: 24px; }
+  .author-symbol { font-size: 68px; }
+}
+@media (max-width: 600px) {
+  .author-card { grid-template-columns: minmax(0, 1fr) auto; gap: 20px; padding: 24px 20px; }
+  .author-portrait { grid-column: 1; grid-row: 1; }
+  .author-symbol { grid-column: 2; grid-row: 1; justify-self: end; }
+  .author-copy { grid-column: 1 / -1; grid-row: 2; }
+  .author-copy blockquote { padding-left: 12px; font-size: 17px; }
+  .author-links { gap: 4px 20px; }
+}

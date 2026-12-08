@@ -35,8 +35,6 @@ button, input, select { font: inherit; }
 }
 
 .brand { font-size: 22px; font-weight: 650; letter-spacing: -0.02em; }
-.brand-subtitle { color: var(--muted); font-size: 13px; margin-top: 3px; }
-
 .language-switch { display: flex; gap: 8px; white-space: nowrap; align-items: center; padding-top: 2px; }
 .language-link, .nav-link, .text-action {
   appearance: none;
@@ -328,7 +326,6 @@ button, input, select { font: inherit; }
 @media (max-width: 780px) {
   .app-header { padding: 18px 18px 14px; align-items: flex-start; }
   .brand { font-size: 18px; }
-  .brand-subtitle { max-width: 420px; }
   .main-nav { padding: 0 18px; gap: 23px; }
   .app-body { display: block; }
   .scenario-panel { border-right: 0; border-bottom: 1px solid var(--line); padding: 23px 18px 26px; }
@@ -347,7 +344,6 @@ button, input, select { font: inherit; }
 @media (max-width: 480px) {
   .app-header { display: block; }
   .language-switch { margin-top: 13px; }
-  .brand-subtitle { font-size: 12px; }
   .main-nav {
     flex-wrap: wrap;
     gap: 0 20px;
