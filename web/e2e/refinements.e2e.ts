@@ -48,6 +48,9 @@ for (const app of apps) for (const lang of ['en','pt-BR']) {
       await page.setViewportSize({width,height});
       for (const section of [0,1,2,5]) {
         await page.locator('.main-nav button').nth(section).click();
+        if (section === 0) await expect(page.locator('.start-card')).toBeVisible();
+        if (section === 1) await expect(page.locator('#simulation-amount')).toBeVisible();
+        if (section === 2) await expect(page.locator('.kpi-matrix')).toBeVisible();
         if (section === 1 && app.name === 'dash') { const box=await page.locator('#scenario-panel').boundingBox();expect(box!.x).toBeGreaterThanOrEqual(17);expect(box!.x+box!.width).toBeLessThanOrEqual(width-17); }
         if (section === 5) { await expect(page.locator('.katex').first()).toBeVisible(); await expect(page.locator('.glossary')).toHaveCount(0); }
         await page.screenshot({path:`../dashboard/artifacts/refinements/final-${app.name}-${lang}-${width}-${section}.png`,fullPage:true});
