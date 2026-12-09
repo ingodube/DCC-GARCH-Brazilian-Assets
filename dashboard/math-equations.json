@@ -1,0 +1,14 @@
+{
+  "common": "\\mathbf H_t=\\mathbf D_t\\mathbf R_t\\mathbf D_t,\\quad \\mathbf D_t=\\operatorname{diag}(\\sigma_{1,t},\\ldots,\\sigma_{N,t})",
+  "markowitz": "\\widehat{\\mathbf\\Sigma}=\\frac{1}{T-1}\\sum_{s=1}^{T}(\\mathbf r_s-\\bar{\\mathbf r})(\\mathbf r_s-\\bar{\\mathbf r})^{\\top}",
+  "garch": "\\sigma_{i,t}^{2}=\\omega_i+\\alpha_i\\varepsilon_{i,t-1}^{2}+\\beta_i\\sigma_{i,t-1}^{2}",
+  "egarch": "\\begin{aligned}\\log\\sigma_{i,t}^{2}&=\\omega_i+\\beta_i\\log\\sigma_{i,t-1}^{2}\\\\&\\quad+\\alpha_i z_{i,t-1}+\\gamma_i\\bigl(|z_{i,t-1}|-\\mathbb E|z_{i,t-1}|\\bigr)\\end{aligned}",
+  "gjr": "\\begin{aligned}\\sigma_{i,t}^{2}&=\\omega_i+\\beta_i\\sigma_{i,t-1}^{2}\\\\&\\quad+\\bigl(\\alpha_i+\\gamma_i\\mathbf1_{\\{\\varepsilon_{i,t-1}<0\\}}\\bigr)\\varepsilon_{i,t-1}^{2}\\end{aligned}",
+  "dcc": "\\begin{aligned}\\mathbf Q_t&=(1-a-b)\\bar{\\mathbf Q}+a\\mathbf z_{t-1}\\mathbf z_{t-1}^{\\top}+b\\mathbf Q_{t-1}\\\\\\mathbf R_t&=\\operatorname{diag}(\\mathbf Q_t)^{-1/2}\\mathbf Q_t\\operatorname{diag}(\\mathbf Q_t)^{-1/2}\\end{aligned}",
+  "adcc": "\\begin{aligned}\\mathbf Q_t&=(1-a-b)\\bar{\\mathbf Q}-g\\bar{\\mathbf N}\\\\&\\quad+a\\mathbf z_{t-1}\\mathbf z_{t-1}^{\\top}+b\\mathbf Q_{t-1}+g\\mathbf n_{t-1}\\mathbf n_{t-1}^{\\top}\\\\\\mathbf n_t&=\\min(\\mathbf z_t,0),\\quad\\bar{\\mathbf N}=\\mathbb E(\\mathbf n_t\\mathbf n_t^{\\top})\\end{aligned}",
+  "symbols": "\\mathbf z_t=\\mathbf D_t^{-1}\\boldsymbol\\varepsilon_t,\\quad\\mathbf w=(w_1,\\ldots,w_N)^{\\top}",
+  "bl": "\\begin{aligned}\\boldsymbol\\pi&=\\delta\\mathbf\\Sigma\\mathbf w^{m},\\quad\\delta=3,\\quad\\tau=1/T\\\\\\boldsymbol\\mu^{BL}-r_f\\mathbf1&=\\bigl[(\\tau\\mathbf\\Sigma)^{-1}+\\mathbf\\Omega^{-1}\\bigr]^{-1}\\\\&\\quad\\cdot\\bigl[(\\tau\\mathbf\\Sigma)^{-1}\\boldsymbol\\pi+\\mathbf\\Omega^{-1}\\mathbf q\\bigr]\\end{aligned}",
+  "sharpe": "\\max_{\\mathbf w}\\;\\frac{\\mathbf w^{\\top}(\\boldsymbol\\mu-r_f\\mathbf1)-\\sum_i c_i|w_i-w_i^{-}|}{\\sqrt{\\mathbf w^{\\top}\\mathbf\\Sigma\\mathbf w}}",
+  "caps": "\\sum_iw_i=1,\\quad 0\\leq w_i\\leq u,\\quad\\sum_{i\\in\\mathcal C_k}w_i\\leq u_k",
+  "costs": "\\begin{aligned}C_t&=\\sum_i c_i|w_{i,t}-w_{i,t}^{-}|\\\\W_t&=W_{t-1}(1-C_t)(1+\\mathbf w_t^{\\top}\\mathbf r_t)\\end{aligned}"
+}

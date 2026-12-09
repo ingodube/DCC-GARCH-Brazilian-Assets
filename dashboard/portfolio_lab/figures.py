@@ -93,7 +93,7 @@ def _touch_zoom_layout(
 
 
 def base_layout(figure: go.Figure, language: str, title_key: str, height: int = 430) -> go.Figure:
-    figure.update_layout(
+    figure.update_layout(separators=",." if language == "pt-BR" else ".,",
         title={"text": tr(language, title_key), "x": 0, "xanchor": "left", "font": {"size": 18}},
         height=height,
         margin={"l": 55, "r": 20, "t": 60, "b": 45},
@@ -151,7 +151,7 @@ def wealth_figure(family_daily: dict[str, pd.DataFrame], language: str) -> go.Fi
         )
     base_layout(figure, language, "overview.wealth_title", 470)
     figure.add_hline(y=0, line={"color": GRID, "width": 1})
-    figure.update_layout(
+    figure.update_layout(separators=",." if language == "pt-BR" else ".,",
         hovermode="x unified",
         hoverdistance=-1,
         legend={"orientation": "h", "y": -0.2, "x": 0, "title": None},
@@ -192,7 +192,7 @@ def performance_scatter(family_metrics: dict[str, dict[str, float]], language: s
             )
         )
     base_layout(figure, language, "performance.scatter_title", 450)
-    figure.update_layout(showlegend=False)
+    figure.update_layout(separators=",." if language == "pt-BR" else ".,", showlegend=False)
     figure.update_xaxes(title=tr(language, "metrics.volatility"), tickformat=".0%")
     figure.update_yaxes(title=tr(language, "metrics.net_return"), tickformat=".0%")
     x_values = [metrics["annualized_volatility"] for metrics in family_metrics.values()]
@@ -227,7 +227,7 @@ def class_allocation_figure(custom: pd.DataFrame, model: str, language: str) -> 
             hovertemplate=f"{model}<br>%{{label}}: %{{value:.2%}}<extra></extra>",
         )
     )
-    figure.update_layout(
+    figure.update_layout(separators=",." if language == "pt-BR" else ".,",
         title={"text": model, "x": 0.5, "xanchor": "center", "font": {"size": 15}},
         height=340,
         margin={"l": 10, "r": 10, "t": 48, "b": 10},
@@ -238,7 +238,7 @@ def class_allocation_figure(custom: pd.DataFrame, model: str, language: str) -> 
     return figure
 
 
-def risk_figure(risk: pd.DataFrame, model: str, language: str) -> go.Figure:
+def risk_figure(risk: pd.DataFrame, model: str, language: str, y_max: float | None = None) -> go.Figure:
     dates = pd.to_datetime(risk["rebalance_date"])
     labels = dates.dt.strftime("%m/%Y" if language == "pt-BR" else "%b %Y")
     figure = go.Figure()
@@ -253,7 +253,7 @@ def risk_figure(risk: pd.DataFrame, model: str, language: str) -> go.Figure:
         )
     )
     base_layout(figure, language, "risk.predicted_vs_realized", 350)
-    figure.update_layout(
+    figure.update_layout(separators=",." if language == "pt-BR" else ".,",
         barmode="group",
         title={"text": model, "x": 0.5, "xanchor": "center", "font": {"size": 15}},
         showlegend=False,
@@ -263,6 +263,10 @@ def risk_figure(risk: pd.DataFrame, model: str, language: str) -> go.Figure:
         [risk["predicted_annualized_volatility"].to_numpy(), risk["realized_annualized_volatility"].to_numpy()]
     )
     _touch_zoom_layout(figure, labels, y_values, x_kind="category", y_padding=0.1, y_include_zero=True)
+    if y_max is not None:
+        figure.update_yaxes(range=[0, y_max])
+        figure.layout.meta["touch_zoom"]["y"] = {"min": 0, "max": y_max}
+        figure.layout.meta["touch_zoom"]["yMinSpan"] = y_max / 100
     return figure
 
 

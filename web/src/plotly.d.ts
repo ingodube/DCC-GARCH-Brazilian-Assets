@@ -1,4 +1,4 @@
-declare module "plotly.js-basic-dist-min" {
+declare module "plotly.js-cartesian-dist-min" {
   const Plotly: typeof import("plotly.js");
   export default Plotly;
 }

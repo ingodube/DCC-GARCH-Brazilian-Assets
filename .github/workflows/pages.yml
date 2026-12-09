@@ -49,6 +49,9 @@ jobs:
       - name: Verify WebAssembly parity
         working-directory: dashboard
         run: python scripts/verify_web_parity.py
+      - name: Verify derived analytics parity
+        working-directory: dashboard
+        run: python -m scripts.verify_insights_parity
       - name: Validate and build TypeScript
         working-directory: web
         run: |

@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "prebuild": "npm run build:dash-touch",
+    "prebuild": "npm run build:dash-touch && npm run build:report",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "build:dash-touch": "vite build --config vite.dash-touch.config.ts",
@@ -13,11 +13,14 @@
     "typecheck": "tsc -b --pretty false",
     "lint": "eslint .",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "build:report": "vite build --config vite.report.config.ts"
   },
   "dependencies": {
     "@types/plotly.js": "^3.0.8",
-    "plotly.js-basic-dist-min": "^3.1.0",
+    "jspdf": "^4.2.1",
+    "katex": "^0.19.1",
+    "plotly.js-cartesian-dist-min": "^3.7.0",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
     "react-plotly.js": "^2.6.0",
@@ -25,12 +28,13 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.34.0",
+    "@playwright/test": "^1.62.1",
     "@testing-library/jest-dom": "^6.8.0",
     "@testing-library/react": "^16.3.0",
+    "@types/katex": "^0.16.8",
     "@types/node": "^24.3.0",
     "@types/react": "^19.1.12",
     "@types/react-dom": "^19.1.9",
-    "@playwright/test": "^1.62.1",
     "@types/react-plotly.js": "^2.6.3",
     "@vitejs/plugin-react": "^5.0.2",
     "eslint": "^9.34.0",
@@ -38,9 +42,9 @@
     "eslint-plugin-react-refresh": "^0.4.20",
     "globals": "^16.3.0",
     "jsdom": "^26.1.0",
+    "tsx": "^4.20.5",
     "typescript": "~5.8.3",
     "typescript-eslint": "^8.41.0",
-    "tsx": "^4.20.5",
     "vite": "^7.1.4",
     "vitest": "^3.2.4"
   }

@@ -1,5 +1,5 @@
 export type Language = "en" | "pt-BR";
-export type Page = "overview" | "performance" | "allocation" | "risk" | "methodology";
+export type Page = "home" | "configuration" | "results" | "allocation" | "risk" | "methodology";
 export type Model = "Markowitz" | "DCC-GARCH" | "aDCC-GJR-GARCH" | "aDCC-EGARCH";
 export type Frequency = "Estatico" | "Trimestral" | "Mensal";
 export type AssetClass = "Acao" | "ETF bolsa" | "FII" | "ETF renda fixa" | "Cambio" | "Cripto";

@@ -1,15 +1,17 @@
 from __future__ import annotations
 
 import json
+from hashlib import sha256
 from pathlib import Path
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, urlencode
+from uuid import uuid4
 
 import diskcache
 import pandas as pd
 import plotly.graph_objects as go
 from dash import Dash, DiskcacheManager, Input, Output, State, callback, clientside_callback, ctx, dcc, html, no_update
 
-from portfolio_lab import data
+from portfolio_lab import data, executive, insights
 from portfolio_lab.figures import (
     CLASS_COLORS,
     NAVY,
@@ -22,22 +24,29 @@ from portfolio_lab.figures import (
 from portfolio_lab.i18n import DEFAULT_LANGUAGE, format_number, format_percent, tr
 from portfolio_lab.optimizer import ScenarioRequest, run_scenario_family, validate_request
 
+REPORT_JS = Path(__file__).parent / "assets" / "report" / "report.js"
+REPORT_VERSION = sha256(REPORT_JS.read_bytes()).hexdigest()[:12] if REPORT_JS.exists() else "unbuilt"
+
 BACKGROUND_CACHE = diskcache.Cache(str(Path(__file__).resolve().parent / ".cache"))
 app = Dash(
     __name__,
-    title="Portfolio Comparison Dashboard",
+    title="Which model best balances risk and return?",
     update_title=None,
+    meta_tags=[{"name": "description", "content": tr("en", "app.description")}],
+    assets_path_ignore=["report", "report-source"],
+    external_scripts=[{"src": f"/assets/report/report.js?v={REPORT_VERSION}", "type": "module"}],
     suppress_callback_exceptions=True,
     background_callback_manager=DiskcacheManager(BACKGROUND_CACHE),
 )
 server = app.server
 
-NAVIGATION = ("overview", "performance", "allocation", "risk", "methodology")
+NAVIGATION = ("home", "configuration", "results", "allocation", "risk", "methodology")
 INFO_TARGETS = {
     "frequency": "help.frequency",
     "mean": "help.mean",
     "cost": "help.cost",
     "limits": "help.limits",
+    "asset-limit": "help.asset_cap",
     "class-Acao": "help.class.Acao",
     "class-ETF-bolsa": "help.class.ETF bolsa",
     "class-FII": "help.class.FII",
@@ -62,6 +71,8 @@ def default_request() -> ScenarioRequest:
         class_caps=data.OFFICIAL_CLASS_CAPS,
     )
 
+
+UI_DEFAULTS = json.loads((Path(__file__).parent / "ui-defaults.json").read_text(encoding="utf-8"))
 
 def slider(identifier: str, value: float) -> dcc.Slider:
     return dcc.Slider(
@@ -119,6 +130,7 @@ def scenario_control(label_id: str, slider_id: str, value: float, info_id: str |
                 className="control-heading",
             ),
             slider(slider_id, value),
+            html.Small(id=f"{slider_id}-minimum",className="limit-minimum"),
         ],
         className="scenario-control",
     )
@@ -138,7 +150,9 @@ def graph(
 ) -> html.Div:
     config = {"displayModeBar": False, "responsive": True, "showTips": False}
     if graph_id is None:
-        return html.Div(dcc.Graph(figure=figure, config=config), className="figure-block", role="img", **{"aria-label": label})
+        return html.Div(
+            dcc.Graph(figure=figure, config=config), className="figure-block", role="img", **{"aria-label": label}
+        )
     if language is None or revision is None:
         raise ValueError("Interactive graphs require language and revision")
     bounds = (figure.layout.meta or {}).get("touch_zoom")
@@ -290,30 +304,9 @@ def family_daily_export(family_payload: dict) -> pd.DataFrame:
 def overview_page(language: str, family_payload: dict) -> html.Section:
     results = family_results(family_payload)
     family_daily = {model: payload_frame(results[model], "daily", ("date",)) for model in data.PRIMARY_MODELS}
-    returns = [results[model]["metrics"]["cumulative_return_net"] for model in data.PRIMARY_MODELS]
-    risks = [results[model]["metrics"]["annualized_volatility"] for model in data.PRIMARY_MODELS]
-    summary = tr(
-        language,
-        "overview.summary_family",
-        return_min=format_percent(min(returns), language),
-        return_max=format_percent(max(returns), language),
-        risk_min=format_percent(min(risks), language),
-        risk_max=format_percent(max(risks), language),
-    )
     return html.Section(
         [
-            html.H1(tr(language, "overview.title")),
-            html.P(summary, className="lead"),
-            metric_comparison_strip(
-                results,
-                language,
-                [
-                    ("metrics.net_return", "cumulative_return_net", True, 2, None),
-                    ("metrics.volatility", "annualized_volatility", True, 2, None),
-                    ("metrics.sharpe", "sharpe_cdi", False, 2, None),
-                    ("metrics.drawdown", "max_drawdown", True, 2, "drawdown"),
-                ],
-            ),
+
             graph(
                 wealth_figure(family_daily, language),
                 tr(language, "overview.wealth_title"),
@@ -323,12 +316,13 @@ def overview_page(language: str, family_payload: dict) -> html.Section:
                 "time-series",
             ),
             html.P(tr(language, "scenario.compare_note"), className="method-note"),
+            html.P(tr(language, "executive.caution"), className="method-note"),
         ],
         className="content-section",
     )
 
 
-def performance_page(language: str, family_payload: dict) -> html.Section:
+def performance_page(language: str, family_payload: dict, view=None) -> html.Section:
     results = family_results(family_payload)
     metrics_by_model = {model: results[model]["metrics"] for model in data.PRIMARY_MODELS}
     metric_keys = [
@@ -354,6 +348,9 @@ def performance_page(language: str, family_payload: dict) -> html.Section:
     return html.Section(
         [
             html.H1(tr(language, "performance.title")),
+            *executive.top(family_payload, language),
+            *overview_page(language, family_payload).children,
+            executive.simulation(family_payload, language, view or default_view()),
             graph(
                 performance_scatter(metrics_by_model, language),
                 tr(language, "performance.scatter_title"),
@@ -371,7 +368,7 @@ def performance_page(language: str, family_payload: dict) -> html.Section:
     )
 
 
-def allocation_page(language: str, family_payload: dict) -> html.Section:
+def allocation_page(language: str, family_payload: dict, view=None) -> html.Section:
     results = family_results(family_payload)
     weights = {
         model: payload_frame(results[model], "weights", ("rebalance_date", "application_end"))
@@ -419,7 +416,17 @@ def allocation_page(language: str, family_payload: dict) -> html.Section:
                     ("metrics.cost", "total_cost_fraction", True, 3, None),
                 ],
             ),
-            html.H2(tr(language, "allocation.class_title")),
+            dcc.RadioItems(
+                id="allocation-mode",
+                options=[
+                    {"label": tr(language, "allocation.latest"), "value": False},
+                    {"label": tr(language, "allocation.evolution"), "value": True},
+                ],
+                value=(view or default_view())["evolution"],
+                className="view-toggle",
+            ),
+            html.Div(executive.evolution(family_payload, language), hidden=not (view or default_view())["evolution"]),
+            html.H2(tr(language, "allocation.class_title"), hidden=(view or default_view())["evolution"]),
             html.Div(
                 [
                     graph(
@@ -429,6 +436,7 @@ def allocation_page(language: str, family_payload: dict) -> html.Section:
                     for model in data.PRIMARY_MODELS
                 ],
                 className="method-visual-grid allocation-donut-grid",
+                hidden=(view or default_view())["evolution"],
             ),
             shared_legend(
                 [(tr(language, f"class.{name}"), CLASS_COLORS[name]) for name in data.CLASS_ORDER],
@@ -452,11 +460,12 @@ def allocation_page(language: str, family_payload: dict) -> html.Section:
     )
 
 
-def risk_page(language: str, family_payload: dict) -> html.Section:
+def risk_page(language: str, family_payload: dict, view=None) -> html.Section:
     results = family_results(family_payload)
     return html.Section(
         [
             html.H1(tr(language, "risk.title")),
+            executive.correlation(family_payload, language, view or default_view()),
             html.Div(
                 [
                     html.H2(tr(language, "risk.predicted_vs_realized")),
@@ -471,6 +480,16 @@ def risk_page(language: str, family_payload: dict) -> html.Section:
                             payload_frame(results[model], "risk", ("rebalance_date", "application_end")),
                             model,
                             language,
+                            max(
+                                0.01,
+                                *(
+                                    row[key]
+                                    for result in results.values()
+                                    for row in result["risk"]
+                                    for key in ("predicted_annualized_volatility", "realized_annualized_volatility")
+                                ),
+                            )
+                            * 1.1,
                         ),
                         f"{tr(language, 'risk.predicted_vs_realized')} — {model}",
                         language,
@@ -502,20 +521,22 @@ def methodology_page(language: str) -> html.Section:
             html.Hr(),
             html.P(tr(language, "methodology.scope")),
             html.P(tr(language, "methodology.validation")),
+            *executive.methods(language),
         ],
         className="content-section methodology-page",
     )
 
 
-def render_page(language: str, page: str, family_payload: dict) -> html.Section:
+def render_page(language: str, page: str, family_payload: dict, view=None) -> html.Section:
     renderers = {
-        "overview": lambda: overview_page(language, family_payload),
-        "performance": lambda: performance_page(language, family_payload),
-        "allocation": lambda: allocation_page(language, family_payload),
-        "risk": lambda: risk_page(language, family_payload),
+        "home": lambda: html.Section([html.H1(tr(language,"home.title")),html.P(tr(language,"home.context")),html.P(tr(language,"home.models")),html.Button([html.Strong(tr(language,"home.start"))],id="start-simulation",className="start-card")],className="home-page"),
+        "configuration": lambda: None,
+        "results": lambda: performance_page(language, family_payload, view),
+        "allocation": lambda: allocation_page(language, family_payload, view),
+        "risk": lambda: risk_page(language, family_payload, view),
         "methodology": lambda: methodology_page(language),
     }
-    return renderers.get(page, renderers["overview"])()
+    return renderers.get(page, renderers["home"])()
 
 
 def author_card(language: str) -> html.Div:
@@ -551,7 +572,9 @@ def author_card(language: str) -> html.Div:
                     html.H2(tr(language, "author.name"), id="author-name"),
                     html.Div(
                         [
-                            html.P([tr(language, "author.education"), " ", html.Strong(tr(language, "author.university"))]),
+                            html.P(
+                                [tr(language, "author.education"), " ", html.Strong(tr(language, "author.university"))]
+                            ),
                             html.P([tr(language, "author.role"), " ", html.Strong(tr(language, "author.employer"))]),
                         ],
                         className="author-credentials",
@@ -567,6 +590,12 @@ def author_card(language: str) -> html.Div:
     )
 
 
+def default_view():
+    return dict(
+        amount=100000, start="2025-01-02", model="DCC-GARCH", assets=insights.DEFAULT_ASSETS, step=0, evolution=False
+    )
+
+
 def app_layout() -> html.Div:
     initial_family = run_scenario_family(default_request())
     return html.Div(
@@ -574,9 +603,19 @@ def app_layout() -> html.Div:
             dcc.Location(id="url", refresh=False),
             dcc.Interval(id="initial-language", interval=1, max_intervals=0),
             dcc.Store(id="language-store", data=DEFAULT_LANGUAGE, storage_type="local"),
-            dcc.Store(id="navigation-store", data="overview"),
+            dcc.Store(id="navigation-store", data="home"),
+            dcc.Store(id="applied-view-store"),
+            dcc.Store(id="compute-busy",data=False),
+            dcc.Store(id="ui-session",data=uuid4().hex),
+            dcc.Store(id="amount-locale",data="en"),
             dcc.Store(id="comparison-store", data=initial_family.to_payload()),
             dcc.Store(id="scenario-message-key", data=""),
+            dcc.Store(id="view-store", data=default_view()),
+            dcc.Store(id="shared-settings"),
+            dcc.Store(id="limit-minima"),
+            dcc.Store(id="limit-universe",data={"classes":list(data.CLASS_ORDER),"counts":[int((data.assets()["class"]==c).sum()) for c in data.CLASS_ORDER]}),
+            dcc.Store(id="report-packet"),
+            dcc.Store(id="export-status"),
             dcc.Store(id="document-title-store"),
             dcc.Download(id="scenario-download"),
             html.Header(
@@ -600,16 +639,19 @@ def app_layout() -> html.Div:
                 className="app-header",
             ),
             html.Nav(
-                [html.Button(id=f"nav-{name}", className="nav-link") for name in NAVIGATION],
+                [html.Button(id=f"nav-{name}", className="nav-link", disabled=name in {"results","allocation","risk"}) for name in NAVIGATION],
                 id="main-navigation",
                 className="main-nav",
                 **{"aria-label": tr(DEFAULT_LANGUAGE, "accessibility.primary_navigation")},
             ),
+            html.P(id="share-feedback", role="status"),
             html.Div(
                 [
                     html.Aside(
                         [
-                            html.H2(id="scenario-title"),
+                            html.H1(id="scenario-title"),
+                            html.Div(html.Label([html.Span(id="amount-label"),dcc.Input(id="simulation-amount",type="text",inputMode="decimal",value="100,000.00",debounce=True)]),className="inline-controls"),
+                            html.H2(id="construction-label"),
                             html.Div(
                                 [
                                     field_label("frequency-label", "frequency-select", "frequency"),
@@ -659,37 +701,37 @@ def app_layout() -> html.Div:
                             scenario_control(
                                 "class-Acao-label",
                                 "cap-Acao",
-                                data.OFFICIAL_CLASS_CAPS["Acao"],
+                                UI_DEFAULTS["class_cap_percent"]/100,
                                 "class-Acao",
                             ),
                             scenario_control(
                                 "class-ETF-bolsa-label",
                                 "cap-ETF-bolsa",
-                                data.OFFICIAL_CLASS_CAPS["ETF bolsa"],
+                                UI_DEFAULTS["class_cap_percent"]/100,
                                 "class-ETF-bolsa",
                             ),
                             scenario_control(
-                                "class-FII-label", "cap-FII", data.OFFICIAL_CLASS_CAPS["FII"], "class-FII"
+                                "class-FII-label", "cap-FII", UI_DEFAULTS["class_cap_percent"]/100, "class-FII"
                             ),
                             scenario_control(
                                 "class-ETF-renda-fixa-label",
                                 "cap-ETF-renda-fixa",
-                                data.OFFICIAL_CLASS_CAPS["ETF renda fixa"],
+                                UI_DEFAULTS["class_cap_percent"]/100,
                                 "class-ETF-renda-fixa",
                             ),
                             scenario_control(
                                 "class-Cambio-label",
                                 "cap-Cambio",
-                                data.OFFICIAL_CLASS_CAPS["Cambio"],
+                                UI_DEFAULTS["class_cap_percent"]/100,
                                 "class-Cambio",
                             ),
                             scenario_control(
                                 "class-Cripto-label",
                                 "cap-Cripto",
-                                data.OFFICIAL_CLASS_CAPS["Cripto"],
+                                UI_DEFAULTS["class_cap_percent"]/100,
                                 "class-Cripto",
                             ),
-                            scenario_control("asset-cap-label", "asset-cap", data.OFFICIAL_ASSET_CAP),
+                            scenario_control("asset-cap-label", "asset-cap", UI_DEFAULTS["asset_cap_percent"]/100, "asset-limit"),
                             html.Div(
                                 id="scenario-message",
                                 className="scenario-message",
@@ -698,16 +740,18 @@ def app_layout() -> html.Div:
                             ),
                             html.Button(id="apply-scenario", className="primary-action", n_clicks=0),
                             html.Button(id="reset-scenario", className="text-action", n_clicks=0),
-                            html.Button(id="download-scenario", className="text-action", n_clicks=0),
+                            html.Button(id="download-scenario", hidden=True, n_clicks=0),
                         ],
                         id="scenario-panel",
-                        className="scenario-panel",
+                        hidden=True,
+                        className="scenario-panel settings-panel",
                     ),
                     html.Main(id="main-content", className="main-content"),
                 ],
                 id="app-body",
                 className="app-body",
             ),
+            html.Section(id="export-section", className="export-bar"),
             html.Section(
                 author_card(DEFAULT_LANGUAGE),
                 id="author-section",
@@ -724,9 +768,10 @@ def app_layout() -> html.Div:
 app.layout = app_layout
 
 clientside_callback(
-    """function(title) { document.title = title; return title; }""",
+    """function(title,language) { document.title = title; document.documentElement.lang=language; return title; }""",
     Output("document-title-store", "data"),
     Input("app-title", "children"),
+    Input("language-store", "data"),
 )
 
 
@@ -743,14 +788,18 @@ clientside_callback(
 def set_language(_interval: int, _en: int, _pt: int, search: str, stored_language: str):
     trigger = ctx.triggered_id
     if trigger == "language-en":
-        return "en", "?lang=en"
+        return "en", "?" + urlencode(
+            {**{k: v[0] for k, v in parse_qs((search or "").lstrip("?")).items()}, "lang": "en"}
+        )
     if trigger == "language-pt":
-        return "pt-BR", "?lang=pt-BR"
+        return "pt-BR", "?" + urlencode(
+            {**{k: v[0] for k, v in parse_qs((search or "").lstrip("?")).items()}, "lang": "pt-BR"}
+        )
     query = parse_qs((search or "").lstrip("?"))
     language = query.get("lang", [stored_language or DEFAULT_LANGUAGE])[0]
     if language not in {"en", "pt-BR"}:
         language = DEFAULT_LANGUAGE
-    return language, f"?lang={language}"
+    return language, "?" + urlencode({**{k: v[0] for k, v in query.items()}, "lang": language})
 
 
 @callback(
@@ -840,26 +889,30 @@ def translate_information_tips(language: str):
 
 
 @callback(
-    Output("navigation-store", "data"),
+    Output("navigation-store", "data", allow_duplicate=True),
     *[Input(f"nav-{name}", "n_clicks") for name in NAVIGATION],
+    Input("start-simulation","n_clicks",allow_optional=True),
     prevent_initial_call=True,
 )
 def navigate(*_clicks):
     trigger = ctx.triggered_id
-    return trigger.removeprefix("nav-") if trigger else "overview"
+    if trigger=="start-simulation" and not _clicks[-1]:
+        return no_update
+    return "configuration" if trigger=="start-simulation" else trigger.removeprefix("nav-") if trigger else "home"
 
 
 @callback(
     *[Output(f"nav-{name}", "className") for name in NAVIGATION],
+    Output("share-feedback","hidden"),
     Output("scenario-panel", "hidden"),
     Output("app-body", "className"),
     Input("navigation-store", "data"),
 )
 def active_navigation(active: str):
     navigation_classes = tuple("nav-link active" if name == active else "nav-link" for name in NAVIGATION)
-    is_overview = active == "overview"
-    body_class = "app-body" if is_overview else "app-body content-only"
-    return (*navigation_classes, not is_overview, body_class)
+    is_overview = active == "configuration"
+    body_class = "app-body content-only"
+    return (*navigation_classes, not is_overview, not is_overview, body_class)
 
 
 @callback(
@@ -892,95 +945,76 @@ def update_slider_values(*values):
     return tuple(f"{int(value)}%" for value in values)
 
 
+
 @callback(
-    Output("comparison-store", "data"),
-    Output("scenario-message-key", "data"),
-    Output("frequency-select", "value"),
-    Output("mean-select", "value"),
-    Output("cost-select", "value"),
-    *[
-        Output(identifier, "value")
-        for identifier in [
-            "cap-Acao",
-            "cap-ETF-bolsa",
-            "cap-FII",
-            "cap-ETF-renda-fixa",
-            "cap-Cambio",
-            "cap-Cripto",
-            "asset-cap",
-        ]
-    ],
-    Input("apply-scenario", "n_clicks"),
-    Input("reset-scenario", "n_clicks"),
-    State("frequency-select", "value"),
-    State("mean-select", "value"),
-    State("cost-select", "value"),
-    *[
-        State(identifier, "value")
-        for identifier in [
-            "cap-Acao",
-            "cap-ETF-bolsa",
-            "cap-FII",
-            "cap-ETF-renda-fixa",
-            "cap-Cambio",
-            "cap-Cripto",
-            "asset-cap",
-        ]
-    ],
-    prevent_initial_call=True,
-    background=True,
-    running=[
-        (Output("apply-scenario", "disabled"), True, False),
-        (Output("reset-scenario", "disabled"), True, False),
-        (Output("scenario-message", "className"), "scenario-message running", "scenario-message"),
-    ],
+    *[Output(identifier,"value") for identifier in ["frequency-select","mean-select","cost-select","cap-Acao","cap-ETF-bolsa","cap-FII","cap-ETF-renda-fixa","cap-Cambio","cap-Cripto","asset-cap"]],
+    Output("simulation-amount","value",allow_duplicate=True),
+    Output("scenario-message-key","data",allow_duplicate=True),
+    Input("reset-scenario","n_clicks"),Input("shared-settings","data"),
+    State("view-store","data"),State("language-store","data"),prevent_initial_call=True,
 )
-def calculate_scenario(
-    _apply,
-    _reset,
-    frequency,
-    mean_id,
-    cost,
-    cap_acao,
-    cap_etf,
-    cap_fii,
-    cap_rf,
-    cap_fx,
-    cap_crypto,
-    asset_cap,
-):
-    if ctx.triggered_id == "reset-scenario":
-        request = default_request()
-        family = run_scenario_family(request)
-        defaults = [int(data.OFFICIAL_CLASS_CAPS[name] * 100) for name in data.CLASS_ORDER] + [25]
-        return (
-            family.to_payload(),
-            "",
-            request.frequency,
-            request.mean_id,
-            request.cost_scenario,
-            *defaults,
-        )
-    caps = dict(zip(data.CLASS_ORDER, [cap_acao, cap_etf, cap_fii, cap_rf, cap_fx, cap_crypto], strict=True))
-    request = ScenarioRequest.create(
-        "DCC-GARCH", frequency, mean_id, cost, asset_cap / 100, {key: value / 100 for key, value in caps.items()}
-    )
-    feasible, _capacity = validate_request(request)
-    if not feasible:
-        return no_update, "scenario.infeasible_capacity", *(no_update for _ in range(10))
+def populate_settings(_reset,shared,view,language):
+    config=shared if ctx.triggered_id=="shared-settings" else None
+    if config:
+        return config["frequency"],config["mean_id"],config["cost_scenario"],*[config["class_caps"][c]*100 for c in data.CLASS_ORDER],config["asset_cap"]*100,format_number(view["amount"],language),""
+    return "Estatico","BL_moderado_liquidez","base",*[UI_DEFAULTS["class_cap_percent"] for c in data.CLASS_ORDER],UI_DEFAULTS["asset_cap_percent"],format_number(100000,language),""
+
+
+def parse_amount(text,language):
+    import re
+    pattern=r"(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,2})?" if language=="pt-BR" else r"(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?"
+    if not re.fullmatch(pattern,str(text).strip()):
+        return None
+    value=float(str(text).replace(".","").replace(",",".") if language=="pt-BR" else str(text).replace(",",""))
+    return value if 0<value<=1e12 else None
+
+
+@callback(Output("simulation-amount","value"),Output("amount-locale","data"),Input("simulation-amount","n_blur"),Input("language-store","data"),State("simulation-amount","value"),State("amount-locale","data"))
+def normalize_amount(_blur,language,text,previous_language):
+    value=parse_amount(text,previous_language if ctx.triggered_id=="language-store" else language)
+    return (format_number(value,language) if value is not None else text),language
+
+
+@callback(
+    Output("comparison-store","data"),Output("scenario-message-key","data"),Output("applied-view-store","data"),Output("navigation-store","data",allow_duplicate=True),
+    Input("apply-scenario","n_clicks"),
+    *[State(identifier,"value") for identifier in ["frequency-select","mean-select","cost-select","cap-Acao","cap-ETF-bolsa","cap-FII","cap-ETF-renda-fixa","cap-Cambio","cap-Cripto","asset-cap","simulation-amount"]],
+    State("language-store","data"),State("view-store","data"),State("ui-session","data"),prevent_initial_call=True,background=True,
+    running=[(Output("compute-busy","data"),True,False),(Output("apply-scenario","disabled"),True,False),(Output("reset-scenario","disabled"),True,False),(Output("scenario-message","className"),"scenario-message running","scenario-message")],
+)
+def calculate_scenario(_apply,frequency,mean,cost,*values):
+    *limits,amount_text,language,view,_session=values
+    amount=parse_amount(amount_text,language)
+    if amount is None:
+        return no_update,"simulation.invalid",no_update,no_update
+    request=ScenarioRequest.create("DCC-GARCH",frequency,mean,cost,limits[-1]/100,{c:v/100 for c,v in zip(data.CLASS_ORDER,limits[:-1],strict=True)})
+    if not validate_request(request)[0]:
+        return no_update,"scenario.infeasible_capacity",no_update,no_update
     try:
-        family = run_scenario_family(request)
-    except (ValueError, RuntimeError):
-        return no_update, "scenario.error", *(no_update for _ in range(10))
-    return family.to_payload(), "", *(no_update for _ in range(10))
+        family=run_scenario_family(request).to_payload()
+    except (ValueError,RuntimeError):
+        return no_update,"scenario.error",no_update,no_update
+    return family,"",{**view,"amount":amount,"start":default_view()["start"]},"results"
+
+
+@callback(*[Output(f"nav-{name}","disabled") for name in ["results","allocation","risk"]],Input("applied-view-store","data"))
+def lock_results(applied):
+    return (not bool(applied),)*3
+
+
+@callback(Output("amount-label","children"),Output("construction-label","children"),Input("language-store","data"))
+def translate_settings(language):
+    return tuple(tr(language,k) for k in ["simulation.amount","scenario.construction"])
 
 
 @callback(
     Output("scenario-message", "children"),
     Input("scenario-message-key", "data"),
-    Input("language-store", "data"),
+    Input("language-store", "data"),Input("compute-busy","data"),
 )
-def translate_scenario_message(message_key: str, language: str):
+def translate_scenario_message(message_key: str, language: str, busy=False):
+    if busy:
+        return tr(language,"scenario.running")
     return tr(language, message_key) if message_key else ""
 
 
@@ -989,9 +1023,13 @@ def translate_scenario_message(message_key: str, language: str):
     Input("language-store", "data"),
     Input("navigation-store", "data"),
     Input("comparison-store", "data"),
+    Input("view-store", "data"),Input("applied-view-store","data"),
 )
-def update_content(language: str, page: str, family_payload: dict):
-    return render_page(language, page, family_payload)
+def update_content(language: str, page: str, family_payload: dict, view, applied):
+    if page in {"results","allocation","risk"} and not applied:
+        return html.P(tr(language,"scenario.locked"))
+    active_view={**view,**({k:applied[k] for k in ["amount","start"]} if applied else {})}
+    return render_page(language, page, family_payload, active_view)
 
 
 @callback(
@@ -1009,6 +1047,209 @@ def download_scenario(_clicks: int, family_payload: dict, language: str):
         else "configuracoes_vigentes_retornos_diarios.csv"
     )
     return dcc.send_data_frame(frame.to_csv, filename, index=False)
+
+
+@callback(
+    Output("view-store", "data", allow_duplicate=True),
+    Input("correlation-model", "value", allow_optional=True),
+    Input("correlation-assets", "value", allow_optional=True),
+    Input("correlation-step", "value", allow_optional=True),
+    Input("allocation-mode", "value", allow_optional=True),
+    State("view-store", "data"),
+    prevent_initial_call=True,
+)
+def update_view(model, assets, step, evolution, previous):
+    changes = {
+        "correlation-model": ("model", model),
+        "correlation-assets": ("assets", assets),
+        "correlation-step": ("step", step),
+        "allocation-mode": ("evolution", evolution),
+    }
+    update = previous.copy()
+    if ctx.triggered_id in changes:
+        key, value = changes[ctx.triggered_id]
+        if value is not None:
+            update[key] = value
+    return update if update != previous else no_update
+
+
+@callback(
+    Output("shared-settings", "data"),
+    Output("view-store", "data"),
+    Output("navigation-store", "data", allow_duplicate=True),
+    Output("share-feedback", "children"),
+    Input("initial-language", "n_intervals"),
+    State("url", "search"),
+    prevent_initial_call="initial_duplicate",
+)
+def restore_link(_interval, search):
+    query = parse_qs((search or "").lstrip("?"))
+    if "v" not in query:
+        return no_update, no_update, no_update, no_update
+    try:
+        if query["v"][0] not in {"1","2"}:
+            raise ValueError("version")
+        config = json.loads(query["config"][0])
+        view = {**default_view(), **json.loads(query["view"][0])}
+        request = ScenarioRequest.create(
+            "DCC-GARCH",
+            config["frequency"],
+            config["mean_id"],
+            config["cost_scenario"],
+            config["asset_cap"],
+            config["class_caps"],
+        )
+        if (
+            request.frequency not in data.FREQUENCIES
+            or request.mean_id not in data.available_means()
+            or request.cost_scenario not in data.COST_BPS
+            or not validate_request(request)[0]
+        ):
+            raise ValueError("config")
+        if (
+            view["start"] not in data.simple_returns().index.strftime("%Y-%m-%d")
+            or not 0 < view["amount"] <= 1e12
+            or view["model"] not in data.PRIMARY_MODELS
+            or not 2 <= len(set(view["assets"])) <= 12
+            or not set(view["assets"]) <= set(data.assets()["asset"])
+            or not isinstance(view["step"], int)
+            or not 0 <= view["step"] <= 11
+        ):
+            raise ValueError("view")
+        page = query.get("page", ["overview"])[0]
+        if page not in (*NAVIGATION,"overview","performance"):
+            raise ValueError("page")
+        legacy=view["start"]!=default_view()["start"]
+        view["start"]=default_view()["start"]
+        return config, view, "configuration", tr(query.get("lang",["en"])[0],"scenario.legacy_date" if legacy else "scenario.review")
+    except (ValueError, KeyError, TypeError):
+        return no_update, no_update, "configuration", tr(query.get("lang", ["en"])[0], "share.invalid")
+
+
+@callback(
+    Output("export-section", "children"),
+    Output("report-packet", "data"),
+    Input("language-store", "data"),
+    Input("comparison-store", "data"),
+    Input("view-store", "data"),
+    Input("navigation-store", "data"),Input("applied-view-store","data"),
+)
+def export_section(language, family, view, page, applied):
+    if page not in {"results","allocation","risk"} or not applied:
+        return [],None
+    view={**view,**{k:applied[k] for k in ["amount","start"]}}
+    config = family["results"]["DCC-GARCH"]["request"].copy()
+    config["class_caps"] = dict(config["class_caps"])
+    packet = dict(
+        language=language,amount=view["amount"],
+        messages={"copied":tr(language,"export.copied"),"error":tr(language,"export.error")},
+        lines=executive.summary_lines(family, language),
+        family=family,
+        config=config,
+        version=__import__("datetime").date.today().isoformat(),
+        benchmarks={
+            strategy: selected.sort_values("date")["wealth"].tolist()
+            for strategy, selected in data.benchmark_daily().groupby("strategy_id")
+            if strategy in {"CDI", "IPCA_mais_6"}
+        },
+        view=view,
+        page=page,
+    )
+    return [
+        html.H2(tr(language, "export.title")),
+        html.Div(
+            [
+                html.Button(tr(language, "download.csv" if kind == "daily" else f"export.{kind}"), id=f"export-{kind}")
+                for kind in ["metrics", "weights", "daily", "simulation", "correlation", "pdf", "share"]
+            ],
+            className="export-actions",
+        ),
+        html.P(id="export-feedback", role="status"),
+    ], packet
+
+
+@callback(
+    Output("scenario-download", "data", allow_duplicate=True),
+    *[Input(f"export-{kind}", "n_clicks") for kind in ["metrics", "weights", "daily", "simulation", "correlation"]],
+    State("report-packet", "data"),
+    prevent_initial_call=True,
+)
+def extra_download(_metrics, _weights, _daily, _simulation, _correlation, packet):
+    clicks = dict(zip(["metrics", "weights", "daily", "simulation", "correlation"],
+                      [_metrics, _weights, _daily, _simulation, _correlation], strict=True))
+    kind = (ctx.triggered_id or "").removeprefix("export-")
+    if not packet or not clicks.get(kind):
+        return no_update
+    family = packet["family"]
+    view = packet["view"]
+    if kind == "metrics":
+        rows = [dict(covariance_model=m, **r["metrics"]) for m, r in family["results"].items()]
+    elif kind == "weights":
+        rows = [dict(covariance_model=m, **r) for m, result in family["results"].items() for r in result["weights"]]
+    elif kind == "daily":
+        rows = family_daily_export(family).to_dict("records")
+    elif kind == "simulation":
+        rows = [
+            {k: v for k, v in insights.simulate(family, m, view["start"], view["amount"]).items() if k != "daily"}
+            for m in data.PRIMARY_MODELS
+        ]
+    else:
+        frequency = packet["config"]["frequency"]
+        dates = data.schedule().query("frequency==@frequency")["rebalance_date"].dt.strftime("%Y-%m-%d").tolist()
+        date = dates[min(view["step"], len(dates) - 1)]
+        assets = data.assets()["asset"].tolist()
+        z = insights.correlations(frequency, date, view["model"], assets)
+        rows = [
+            dict(covariance_model=view["model"], forecast_date=date, asset_i=a, asset_j=b, correlation=z[i][j])
+            for i, a in enumerate(assets)
+            for j, b in enumerate(assets)
+        ]
+    return dcc.send_data_frame(
+        pd.DataFrame(rows).to_csv,
+        f"{'portfolio' if packet['language'] == 'en' else 'carteira'}-{kind}.csv",
+        index=False,
+    )
+
+
+clientside_callback(
+    """async function(pdf,share,packet){
+ if(!packet || !dash_clientside.callback_context.triggered.length)return dash_clientside.no_update;
+ const id=dash_clientside.callback_context.triggered[0].prop_id.split('.')[0];
+ try{
+ if(id==='export-pdf'&&pdf){await window.PortfolioReport.makeReport(packet);return '';}
+ if(id==='export-share'&&share){const url=new URL(location.href);url.search='';for(const [key,value] of Object.entries({lang:packet.language,v:'2',page:packet.page,config:JSON.stringify(packet.config),view:JSON.stringify(Object.fromEntries(Object.entries(packet.view).filter(([key])=>key!=='start')))}))url.searchParams.set(key,value);await navigator.clipboard.writeText(url.toString());return packet.messages.copied;}
+ }catch(e){console.error(e);return packet.messages.error;}
+ return dash_clientside.no_update;
+}""",
+    Output("export-feedback", "children"),
+    Input("export-pdf", "n_clicks"),
+    Input("export-share", "n_clicks"),
+    State("report-packet", "data"),
+    prevent_initial_call=True,
+)
+
+
+
+
+LIMIT_IDS = ["cap-Acao", "cap-ETF-bolsa", "cap-FII", "cap-ETF-renda-fixa", "cap-Cambio", "cap-Cripto", "asset-cap"]
+clientside_callback(
+    """async function(...args) {
+      const universe=args.pop();
+      for(let i=0;i<100 && !window.PortfolioSettings;i++) await new Promise(r=>setTimeout(r,50));
+      if(!window.PortfolioSettings) return Array(15).fill(dash_clientside.no_update);
+      const trigger=dash_clientside.callback_context.triggered[0]?.prop_id.split('.')[0] || '';
+      return window.PortfolioSettings.dashLimits(args,universe.classes,universe.counts,trigger);
+    }""",
+    *[Output(identifier,"min") for identifier in LIMIT_IDS],
+    *[Output(identifier,"value",allow_duplicate=True) for identifier in LIMIT_IDS],
+    Output("limit-minima","data"),
+    *[Input(identifier,"value") for identifier in LIMIT_IDS],
+    State("limit-universe","data"),prevent_initial_call="initial_duplicate",
+)
+
+@callback(*[Output(f"{identifier}-minimum","children") for identifier in LIMIT_IDS],Input("limit-minima","data"),Input("language-store","data"))
+def translate_minima(minima,language):
+    return tuple(tr(language,"scenario.minimum",value=value) if value>0 else "" for value in (minima or [0]*7))
 
 
 if __name__ == "__main__":

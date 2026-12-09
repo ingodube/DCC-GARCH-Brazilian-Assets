@@ -27,7 +27,9 @@ def request(config: dict) -> ScenarioRequest:
 
 
 def main() -> None:
+    ui = json.loads((data.REPO_ROOT / "dashboard" / "ui-defaults.json").read_text(encoding="utf-8"))
     cases = [
+        {"name": "ui_50_percent", "config": {"frequency": "Estatico", "mean_id": "BL_moderado_liquidez", "cost_scenario": "base", "asset_cap": ui["asset_cap_percent"]/100, "class_caps": {c: ui["class_cap_percent"]/100 for c in data.CLASS_ORDER}}},
         {"name": "default", "config": {"frequency": "Estatico", "mean_id": "BL_moderado_liquidez", "cost_scenario": "base", "asset_cap": 0.25, "class_caps": data.OFFICIAL_CLASS_CAPS}},
         {"name": "exclude_crypto", "config": {"frequency": "Estatico", "mean_id": "BL_moderado_liquidez", "cost_scenario": "base", "asset_cap": 0.25, "class_caps": {**data.OFFICIAL_CLASS_CAPS, "Cripto": 0.0}}},
         {"name": "custom_quarterly", "config": {"frequency": "Trimestral", "mean_id": "BL_defensivo_igual", "cost_scenario": "baixo", "asset_cap": 0.20, "class_caps": {"Acao": 0.55, "ETF bolsa": 0.25, "FII": 0.20, "ETF renda fixa": 0.25, "Cambio": 0.15, "Cripto": 0.10}}},

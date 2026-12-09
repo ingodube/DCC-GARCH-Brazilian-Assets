@@ -1,5 +1,7 @@
 import { expect, test, type CDPSession, type Page } from "@playwright/test";
 
+test.beforeEach(()=>test.setTimeout(120000));
+
 interface Point {
   x: number;
   y: number;
@@ -63,6 +65,9 @@ const visualViewports = [
 for (const implementation of implementations) {
   test(`${implementation.name}: one-finger vertical movement remains native page scrolling`, async ({ page, context }) => {
     await page.goto(implementation.url);
+    await page.locator(".start-card").click();
+    await page.locator("#apply-comparison, #apply-scenario").click();
+    await expect(page.locator(".kpi-matrix")).toBeVisible({timeout:30000});
     const plot = page.locator('[data-chart-id="wealth-chart"] .nsewdrag');
     await expect(plot).toBeVisible();
     await plot.evaluate((element) => element.scrollIntoView({ block: "center" }));
@@ -85,6 +90,9 @@ for (const implementation of implementations) {
 
   test(`${implementation.name}: pinch, horizontal navigation and unified inspection coexist on a real touch stream`, async ({ page, context }) => {
     await page.goto(implementation.url);
+    await page.locator(".start-card").click();
+    await page.locator("#apply-comparison, #apply-scenario").click();
+    await expect(page.locator(".kpi-matrix")).toBeVisible({timeout:30000});
     const plot = page.locator('[data-chart-id="wealth-chart"] .nsewdrag');
     await expect(plot).toBeVisible();
     await plot.evaluate((element) => element.scrollIntoView({ block: "center" }));
@@ -197,7 +205,10 @@ for (const implementation of implementations) {
 
   test(`${implementation.name}: other Cartesian charts ignore touchscreen pinch`, async ({ page, context }) => {
     await page.goto(implementation.url);
-    await page.locator(".main-nav button").nth(1).click();
+    await page.locator(".start-card").click();
+    await page.locator("#apply-comparison, #apply-scenario").click();
+    await expect(page.locator(".kpi-matrix")).toBeVisible({timeout:30000});
+
     const plot = page.locator('[data-chart-id="performance-chart"] .nsewdrag');
     await expect(plot).toBeVisible();
     await plot.evaluate((element) => element.scrollIntoView({ block: "center" }));
@@ -227,6 +238,9 @@ for (const implementation of implementations) {
     for (const viewport of visualViewports) {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       await page.goto(implementation.url);
+    await page.locator(".start-card").click();
+    await page.locator("#apply-comparison, #apply-scenario").click();
+    await expect(page.locator(".kpi-matrix")).toBeVisible({timeout:30000});
       const plot = page.locator('[data-chart-id="wealth-chart"] .js-plotly-plot');
       await expect(plot, viewport.name).toBeVisible();
       const containment = await page.evaluate(() => {

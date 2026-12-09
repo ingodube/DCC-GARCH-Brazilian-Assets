@@ -119,7 +119,10 @@ def export_frequency(frequency: str) -> dict[str, Any]:
 
 def main() -> None:
     WEB_DATA.mkdir(parents=True, exist_ok=True)
-    files = [write_json(WEB_DATA / "core.json", export_core())]
+    core = export_core()
+    preview = {"default_family": {"family_id": core["default_family"]["family_id"], "results": {m: {"metrics": r["metrics"]} for m,r in core["default_family"]["results"].items()}}}
+    (data.REPO_ROOT / 'dashboard/data/executive_summary.json').write_text(json.dumps(clean(preview), separators=(',', ':')), encoding='utf-8')
+    files = [write_json(WEB_DATA / "core.json", core), write_json(WEB_DATA / "summary.json", preview)]
     for frequency in data.FREQUENCIES:
         files.append(write_json(WEB_DATA / f"frequency-{frequency}.json", export_frequency(frequency)))
     sources = []

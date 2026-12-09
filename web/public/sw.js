@@ -1,4 +1,4 @@
-const CACHE = "portfolio-comparison-dashboard-2026-08-22";
+const CACHE = "portfolio-feasible-controls-v3-2026-12-09";
 self.addEventListener("install", (event) => event.waitUntil(caches.open(CACHE).then((cache) => cache.add(self.registration.scope))));
 self.addEventListener("activate", (event) => event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))))));
 self.addEventListener("fetch", (event) => {

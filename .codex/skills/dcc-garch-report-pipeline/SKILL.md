@@ -28,7 +28,7 @@ Use o pipeline existente como fonte única dos números do relatório. Preserve 
 2. Ao mudar dados, modelos, custos ou restrições, execute o teste de paridade R/Python. O cenário padrão deve permanecer dentro das tolerâncias registradas em `docs/dashboard-data-contract.md`.
 3. Na comparação executiva, reotimize atomicamente Markowitz, DCC-GARCH, aDCC-GJR-GARCH e aDCC-EGARCH com a mesma configuração. Publique o novo `ScenarioFamilyResult` somente quando os quatro resultados estiverem válidos; se algum falhar, preserve a família anterior.
 4. Preserve o contrato da curva principal: exatamente quatro métodos em linhas contínuas e apenas CDI e IPCA+6% em linhas tracejadas, todos iniciados em 0% de rentabilidade acumulada. Não inclua BOVA11 nem cenário oficial/original nessa curva.
-5. Nas páginas públicas, consuma a família completa e não renderize cenário oficial, baseline ou resultado selecionado. Mantenha configurações apenas em Visão geral; apresente métricas, alocação e risco para os quatro métodos, com rosquinhas por classe e volatilidade prevista versus realizada em pequenos múltiplos responsivos. Em grids de pequenos múltiplos, use uma única legenda compartilhada após todo o grid, nunca dentro de um painel individual. A legenda de alocação deve usar composição determinística 3×2 em desktop/tablet e 2×3 até 480 px; a de risco deve manter dois itens centralizados. Renderize cada item como bloco independente e preserve marcador inline de 10×10 px para que a legenda continue legível se o CSS externo estiver temporariamente desatualizado em cache.
+5. Nas páginas públicas, consuma a família completa e não renderize cenário oficial, baseline ou resultado selecionado. Mantenha configurações apenas na página Configurações; apresente métricas, alocação e risco para os quatro métodos, com rosquinhas por classe e volatilidade prevista versus realizada em pequenos múltiplos responsivos. Em grids de pequenos múltiplos, use uma única legenda compartilhada após todo o grid, nunca dentro de um painel individual. A legenda de alocação deve usar composição determinística 3×2 em desktop/tablet e 2×3 até 480 px; a de risco deve manter dois itens centralizados. Renderize cada item como bloco independente e preserve marcador inline de 10×10 px para que a legenda continue legível se o CSS externo estiver temporariamente desatualizado em cache.
 6. Valide `dashboard/locales/en.json` e `dashboard/locales/pt-BR.json` com `dashboard/scripts/validate_locales.py`. Toda chave, variável de template e narrativa deve existir nos dois idiomas; inglês é a fonte editorial canônica.
 7. Preserve o contrato de estado: `?lang=en` ou `?lang=pt-BR` controla apenas a apresentação; idioma não entra no hash analítico e a troca não reinicia filtros, navegação ou cenário.
 8. Para qualquer alteração visual, execute o dashboard, capture inglês e português e inspecione a matriz de viewports em `docs/dashboard-design-system.md`. Cubra configurações-base, alteração viável e inviabilidade; procure clipping, overflow, expansão do português, foco e chaves expostas.
@@ -40,6 +40,16 @@ Use o pipeline existente como fonte única dos números do relatório. Preserve 
 14. Para liberar o GitHub Pages, execute `npm run lint`, `npm test`, `npm run typecheck` e `npm run build` em `web/`, além dos gates Python. Inspecione a URL de produção, o console, downloads, persistência de idioma e requisições de rede.
 15. Em touchscreen, preserve rolagem vertical de página com um dedo e habilite a pinça de dois dedos exclusivamente na curva de rentabilidade acumulada, alterando os dois eixos apenas quando ambos os dedos iniciarem dentro da área cartesiana. Outros gráficos cartesianos preservam o zoom por mouse, mas não interceptam pinça; rosquinhas permanecem sem zoom. Use Touch Events como fonte exclusiva da pinça, inclusive quando Pointer Events existirem, e reserve Pointer Events para consulta por toque e, depois do zoom, arraste horizontal de um dedo somente no tempo; isso impede que `touch-action: pan-y` e `pointercancel` interrompam o multitoque em navegadores reais. Capture os intervalos da primeira renderização como visualização inicial imutável: comprimir os dedos deve retornar exatamente a ela. O núcleo TypeScript compartilhado deve gerar o adaptador em `dashboard/assets/touch-zoom.js`; execute `npm run verify:dash-touch` para impedir divergência. Preserve zoom e a data consultada ao trocar idioma; redefina ambos ao trocar de página ou família analítica.
 16. Para alterações de gestos, teste toque versus arraste, trava direcional, rolagem vertical, expansão, compressão, translação com dois dedos, navegação horizontal, consulta persistente, restauração e limites de escala. Faça inspeção real em Android Chrome e iOS Safari, além da regressão visual bilíngue mobile, porque emulação de viewport isolada não comprova multitoque.
+
+## Narrativa executiva e análises derivadas
+
+- Reserve as três conclusões para o PDF e gere-as da família efetivamente aplicada; destaque líderes na precisão exibida, incluindo empates, e não converta rankings descritivos em superioridade estatística.
+- Restrinja afirmações empíricas ao teste de 2025. Dados anteriores usados na estimação não são evidência de proteção em crises anteriores.
+- Reproduza entrada simulada com pesos vigentes antes do retorno do dia, uma compra inicial e rebalanceamentos futuros. Inclua o capital inicial no drawdown, sem dupla cobrança do custo de rebalanceamento no dia da entrada.
+- Derive correlações das covariâncias salvas para o horizonte de manutenção; nunca invente datas ou interpole uma trajetória diária. Use deriva diária para pesos efetivos e reconcilie as classes com 100%.
+- Execute `python -m scripts.verify_insights_parity` em `dashboard/` para validar Python/TypeScript. O notebook `notebooks/portfolio_insights.ipynb` deve delegar aos mesmos módulos testados.
+- Links `v=1` compartilham apenas configurações aplicadas e estado de visualização validado. Entradas de simulação, idioma, zoom e seleção do mapa não pertencem ao hash da otimização.
+- Gere PNG e PDF localmente; mantenha bibliotecas, fonte licenciada e assets na própria origem. O build do adaptador de relatório é `npm run build:report`.
 
 ## Pôster SINAPE
 
@@ -66,3 +76,20 @@ Use o pipeline existente como fonte única dos números do relatório. Preserve 
 ## Entrega
 
 Informe os arquivos alterados, a pasta de resultados, as verificações executadas, o hash preservado da revisão, o número de páginas e eventuais limitações. Mantenha logs e caches fora da narrativa e não os trate como resultados finais.
+
+
+## Fluxo inicial e matemática do dashboard
+
+- Abra em Início com contexto breve e o card Comece a simulação. Mostre formulário aberto em Configurações, incluindo aporte, antes de liberar Resultados, Alocação e Risco. Metodologia permanece acessível desde a entrada.
+- Use todo o ano de 2025, sem data de entrada selecionável. Guarde separadamente configurações em edição e aporte aplicado. Mudar apenas aporte não executa solver nem muda o hash analítico.
+- Links v2 omitem data de entrada; v1/v2 sempre passam pela revisão das configurações. Não resolva automaticamente uma configuração compartilhada.
+- Renderize `dashboard/math-equations.json` com KaTeX local e MathML. Confira as fórmulas com os métodos vigentes e o R, sem copiar erros de transcrição de documentos históricos. Use `data-portfolio-formula`; `data-math` pertence ao Plotly e nunca deve ser capturado pelo renderizador do dashboard.
+- Formate aporte ao sair do campo, preservando a digitação e os separadores do idioma. Confirme percentuais, tooltips e rótulos Plotly em capturas reais após cada etapa visual.
+
+
+## Ajuda contextual e limites interativos
+
+- Use `dashboard/ui-defaults.json` para os sete tetos iniciais de 50%, separados dos limites históricos de paridade. Cadastre cada família pré-calculada no cache pela configuração real da própria família.
+- Compartilhe o controlador de ajuda do navegador e as funções de capacidade entre React e Dash. Abra ajuda junto ao cursor, por foco ou toque; mantenha uma única camada fora das tabelas com clipping. O glossário independente não integra a interface.
+- Trave apenas a barra movimentada no mínimo inteiro que mantém soma(min(teto_classe,quantidade_ativos*teto_ativo)) >= 100%. Não ajuste outras classes silenciosamente. Preserve a validação no solver e recuse links inviáveis.
+- Confira as etapas visuais separadamente nos dois idiomas: card e remoções, tooltips por mouse/foco/toque, mínimos dinâmicos e execução com sete limites de 50%. Acrescente esse caso à paridade Python/WebAssembly.

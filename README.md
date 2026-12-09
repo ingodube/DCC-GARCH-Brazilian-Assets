@@ -1,8 +1,14 @@
-# Portfolio Comparison Dashboard
+# Which model best balances risk and return?
 
-An interactive, bilingual portfolio analytics product comparing four risk-calibration methods on a 41-asset Brazilian universe. The research pipeline estimates risk in R, the reference engine replays and validates portfolios in Python, and the public TypeScript application solves allocation scenarios directly in the browser with WebAssembly.
+Compare gains, losses and diversification in a Brazilian portfolio using four strategies tested on the same 2025 market path. Begin with a brief introduction, configure your investment and allocation caps, then run the four-model simulation to explore returns, investment outcomes in reais, correlations and effective weights. The bilingual public application runs entirely in the browser.
 
 [Open the interactive dashboard](https://ingodube.github.io/DCC-GARCH-Brazilian-Assets/?lang=en)
+
+## Executive experience
+
+After a valid simulation, the results matrix compares net return, annualized volatility, maximum drawdown, Sharpe above CDI and daily VaR 95%. Bold values indicate descriptive leaders at the displayed precision, including ties; they do not establish statistical superiority. A full-year 2025 BRL simulation charges one initial purchase cost and subsequent strategy rebalances. The initial investment is entered in Settings; it scales monetary outcomes without changing optimization. Three computed conclusions are reserved for the one-page PDF. The correlation map uses saved forecast dates rather than interpolating daily correlations. CSV, PNG, a one-page PDF and versioned filtered links are generated locally.
+
+[Reproduce the derived analysis](notebooks/portfolio_insights.ipynb) · [Derived analytics and sharing contract](docs/executive-dashboard-contract.md)
 
 ## Main products
 
@@ -99,6 +105,7 @@ cd dashboard
 .\.venv\Scripts\ruff check .
 .\.venv\Scripts\pytest -q
 .\.venv\Scripts\python scripts\verify_web_parity.py
+.\.venv\Scripts\python -m scripts.verify_insights_parity
 
 cd ..\web
 npm ci
