@@ -91,5 +91,13 @@ Informe os arquivos alterados, a pasta de resultados, as verificações executad
 
 - Use `dashboard/ui-defaults.json` para os sete tetos iniciais de 50%, separados dos limites históricos de paridade. Cadastre cada família pré-calculada no cache pela configuração real da própria família.
 - Compartilhe o controlador de ajuda do navegador e as funções de capacidade entre React e Dash. Abra ajuda junto ao cursor, por foco ou toque; mantenha uma única camada fora das tabelas com clipping. O glossário independente não integra a interface.
+- Mantenha a escala física das barras fixa em 0–100%; nunca use o mínimo viável como atributo `min`, pois isso reescala a barra. Aplique a trava ao valor durante arraste e teclado, inclusive em tentativas repetidas abaixo do piso.
 - Trave apenas a barra movimentada no mínimo inteiro que mantém soma(min(teto_classe,quantidade_ativos*teto_ativo)) >= 100%. Não ajuste outras classes silenciosamente. Preserve a validação no solver e recuse links inviáveis.
 - Confira as etapas visuais separadamente nos dois idiomas: card e remoções, tooltips por mouse/foco/toque, mínimos dinâmicos e execução com sete limites de 50%. Acrescente esse caso à paridade Python/WebAssembly.
+
+## Inspeção do layout responsivo
+
+- Confira React e Dash com os estilos compartilhados em `dashboard/assets/`. Compare as capturas em inglês e português após cada etapa visual. Registre evidências em `dashboard/artifacts/`.
+- Em telas a partir de 1024 px, confira a navegação lateral e a curva acima dos indicadores. No celular, confirme seis abas em duas linhas e dois pares de modelos antes da curva. Conte 20 células de dados visíveis na matriz em qualquer largura.
+- Meça a área interna `.nsewdrag` e confira se os gráficos do Dash mantêm altura suficiente no grid. Verifique o posicionamento da legenda, o botão de redefinição, a ajuda por toque e as imagens exportadas em ambos os idiomas.
+- Rode os testes de interface com a versão compilada em 4173. Para incluir a versão de referência, inicie o Dash em 8050 e defina `TEST_DASH_TOUCH=1` antes de executar o Playwright.

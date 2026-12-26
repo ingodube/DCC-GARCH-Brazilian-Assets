@@ -5,7 +5,7 @@ import type { Config, Data, Layout, PlotlyHTMLElement, PlotRelayoutEvent } from 
 import { tr } from "./i18n";
 import {
   attachTouchInteractions,
-  hoverPointsAtX,
+  unifiedHoverAtX,
   nearestSeriesXValue,
   plotlyRangeUpdate,
   rangesEqual,
@@ -35,7 +35,7 @@ interface InteractiveCartesianPlotProps {
 }
 
 interface PlotlyFxApi {
-  hover: (graph: PlotlyHTMLElement, points: Array<{ curveNumber: number; pointNumber: number }>) => void;
+  hover: (graph: PlotlyHTMLElement, points: ReturnType<typeof unifiedHoverAtX> | []) => void;
   unhover?: (graph: PlotlyHTMLElement) => void;
 }
 
@@ -166,8 +166,8 @@ export function InteractiveCartesianPlot({
       hideInspection();
       return;
     }
-    plotlyFx.hover(graph, hoverPointsAtX(data as unknown as XSeries[], selectedX, xKind));
-  }, [data, hideInspection, xKind]);
+    plotlyFx.hover(graph, unifiedHoverAtX(selectedX));
+  }, [hideInspection]);
 
   const clearInspection = useCallback(() => {
     selectedXRef.current = null;

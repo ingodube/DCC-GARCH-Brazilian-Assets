@@ -232,6 +232,26 @@ describe("attachTouchInteractions", () => {
     detach();
   });
 
+  it("suppresses the duplicate mouse click only on the cumulative chart's drag surface", () => {
+    const container = document.createElement("div");
+    const surface = document.createElement("div");
+    surface.className = "nsewdrag";
+    const reset = document.createElement("button");
+    container.append(surface, reset);
+    for (const interactionMode of ["none", "time-series"] as const) {
+      const detach = attachTouchInteractions({
+        container, bounds, interactionMode,
+        getRanges: () => ({ x: bounds.x, y: bounds.y }),
+        plotArea: () => ({ left: 0, top: 0, width: 100, height: 100 }),
+        applyRanges: vi.fn(), setDragMode: vi.fn(),
+      });
+      expect(dispatchTouch(surface, "touchend", []).defaultPrevented).toBe(interactionMode === "time-series");
+      expect(dispatchTouch(reset, "touchend", []).defaultPrevented).toBe(false);
+      expect(dispatchTouch(surface, "touchcancel", []).defaultPrevented).toBe(false);
+      detach();
+    }
+  });
+
   it("pans only horizontally after an eight-pixel one-finger drag", () => {
     const container = document.createElement("div");
     const applyRanges = vi.fn();

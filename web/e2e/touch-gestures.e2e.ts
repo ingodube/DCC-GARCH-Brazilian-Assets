@@ -185,6 +185,17 @@ for (const implementation of implementations) {
   await expect(page.locator('[data-chart-id="wealth-chart"] .hoverlayer')).toContainText("IPCA+6%");
 
   await page.waitForTimeout(400);
+  // The synthetic mouse event following a touch must not undo the zoom or hide the reading.
+  await expect(page.locator('[data-chart-id="wealth-chart"] .hoverlayer')).toContainText("Markowitz");
+  const layer = page.locator('[data-chart-id="wealth-chart"] .hoverlayer');
+  for (const name of ["Markowitz", "DCC-GARCH", "aDCC-EGARCH", "aDCC-GJR-GARCH", "CDI", "IPCA+6%"]) {
+    expect((await layer.textContent())!.split(name)).toHaveLength(2);
+  }
+  await expect(layer.locator('.hovertext')).toHaveCount(0);
+  expect(await ranges(page)).toEqual(panned);
+  if (process.env.CAPTURE_GESTURE_ARTIFACTS === "1") {
+    await page.screenshot({ path: `../dashboard/artifacts/inspect-${implementation.artifactName}.png`, scale: "css" });
+  }
   await dispatchTouch(client, "touchStart", [
     { id: 10, x: area.x + area.width * 0.2, y },
     { id: 11, x: area.x + area.width * 0.8, y },

@@ -37,7 +37,8 @@ export function dashLimits(values: number[], classes: AssetClass[], counts: numb
   const index = ids.indexOf(triggered);
   if (index >= 0 && capacityPercent(config, core) < 100 - 1e-8) config = updateLimit(config, core, index === 6 ? 'asset' : classes[index], values[index]);
   const minima = limitMinima(config, core);
-  return [...classes.map(c => minima.classMin[c]), minima.assetMin,
+  // The physical track always spans 0–100; feasibility only clamps the value.
+  return [
     ...classes.map(c => Number((config.class_caps[c] * 100).toFixed(10))), Number((config.asset_cap * 100).toFixed(10)),
     [...classes.map(c => minima.classMin[c]), minima.assetMin]];
 }

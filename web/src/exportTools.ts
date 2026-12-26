@@ -1,4 +1,5 @@
 import {dashLimits} from './portfolioLimits';
+import {installDashLimitGuard,setUniverse} from './dashLimitGuard';
 import {installContextHelp} from './contextHelp';
 import { tr,formatNumber,formatPercent } from './i18n';
 import type {Language,ScenarioFamily,ScenarioConfig} from './types';
@@ -35,7 +36,8 @@ export async function makeReport({language,lines,family,config,version,benchmark
 // Both applications share PNG export. Buttons are added outside the Plotly figure.
 if(typeof window!=='undefined') {
  installContextHelp();
- Object.assign(window,{PortfolioSettings:{dashLimits}});
+ installDashLimitGuard();
+ Object.assign(window,{PortfolioSettings:{dashLimits,setUniverse}});
  let mathPending=false;
  let mathStyles:Promise<void>|null=null;
  const installMath=()=>{
@@ -44,10 +46,10 @@ if(typeof window!=='undefined') {
    mathStyles??=new Promise<void>((resolve,reject)=>{const link=document.createElement('link');link.id='portfolio-math-css';link.rel='stylesheet';link.href='/assets/report/report.css';link.onload=()=>resolve();link.onerror=()=>reject(new Error('Math stylesheet unavailable'));document.head.append(link);});
    Promise.all([mathStyles,import('./mathRenderer')]).then(([,m])=>m.installMath()).catch(console.error).finally(()=>{mathPending=false;});
  };
- const labelSliders=()=>document.querySelectorAll<HTMLElement>('.scenario-slider [role="slider"]').forEach(slider=>{
+ const labelSliders=()=>document.querySelectorAll<HTMLElement>('.scenario-slider input[type=range]').forEach(slider=>{
    const wrapper=slider.closest<HTMLElement>('.scenario-slider');if(!wrapper)return;
    const label=wrapper.closest('.scenario-control')?.querySelector('.control-heading label')?.textContent??'';
-   const description=`${wrapper.id}-minimum`;
+   const description=`${slider.id}-minimum`;
    if(slider.getAttribute('aria-label')!==label)slider.setAttribute('aria-label',label);
    if(slider.getAttribute('aria-describedby')!==description)slider.setAttribute('aria-describedby',description);
  });

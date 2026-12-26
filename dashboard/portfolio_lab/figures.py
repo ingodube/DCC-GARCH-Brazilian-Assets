@@ -9,10 +9,11 @@ from .i18n import tr
 
 INK = "#172033"
 MUTED = "#697386"
-TEAL = "#0f6f78"
-NAVY = "#173f5f"
+TEAL = "#008f82"
+NAVY = "#143552"
 ORANGE = "#c96a2b"
 GRID = "#e7e9ed"
+TOP_LEGEND = dict(orientation="h", xanchor="right", x=1, y=1.035, yanchor="bottom", font=dict(size=12))
 SERIES = [TEAL, NAVY, "#658c9c", ORANGE, "#7a6f9b", "#8a8f98"]
 MODEL_COLORS = {
     "Markowitz": INK,
@@ -100,7 +101,7 @@ def base_layout(figure: go.Figure, language: str, title_key: str, height: int = 
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
         font={"family": "Inter, IBM Plex Sans, Arial, sans-serif", "color": INK, "size": 12},
-        hoverlabel={"bgcolor": "white", "font": {"color": INK}},
+        hoverlabel={"bgcolor": "white", "bordercolor": "#93acbe", "font": {"color": INK, "size": 12}},
         legend={"orientation": "h", "y": -0.17, "x": 0, "title": None},
     )
     figure.update_xaxes(showgrid=False, zeroline=False, linecolor=GRID)
@@ -149,16 +150,25 @@ def wealth_figure(family_daily: dict[str, pd.DataFrame], language: str) -> go.Fi
                 line={"color": color, "width": 1.5, "dash": dash},
             )
         )
-    base_layout(figure, language, "overview.wealth_title", 470)
+    base_layout(figure, language, "overview.wealth_title", 360)
     figure.add_hline(y=0, line={"color": GRID, "width": 1})
     figure.update_layout(separators=",." if language == "pt-BR" else ".,",
         hovermode="x unified",
         hoverdistance=-1,
-        legend={"orientation": "h", "y": -0.2, "x": 0, "title": None},
+        legend=TOP_LEGEND,
+        margin=dict(l=39, r=20, t=48, b=42),
     )
-    figure.update_yaxes(title=tr(language, "overview.wealth_y"), tickformat=".0%", hoverformat=".2%")
+    figure.update_yaxes(
+        title=tr(language, "overview.wealth_y"), title_standoff=2, automargin=False,
+        tickformat=".0%", hoverformat=".2%"
+    )
     figure.update_xaxes(
         hoverformat="%d/%m/%Y" if language == "pt-BR" else "%b %d, %Y",
+        automargin=False,
+        tickformatstops=[
+            {"dtickrange": [86400000, "M1"], "value": "%d/%m"},
+            {"dtickrange": ["M1", None], "value": "%m/%Y"},
+        ] if language == "pt-BR" else [],
         showspikes=True,
         spikemode="across",
         spikesnap="hovered data",
@@ -174,27 +184,26 @@ def wealth_figure(family_daily: dict[str, pd.DataFrame], language: str) -> go.Fi
 
 def performance_scatter(family_metrics: dict[str, dict[str, float]], language: str) -> go.Figure:
     figure = go.Figure()
-    for model in data.PRIMARY_MODELS:
+    symbols = ["circle", "square", "diamond", "triangle-up"]
+    for model, symbol in zip(data.PRIMARY_MODELS, symbols, strict=True):
         metrics = family_metrics[model]
         figure.add_trace(
             go.Scatter(
                 x=[metrics["annualized_volatility"]],
                 y=[metrics["annualized_return_net"]],
-                mode="markers+text",
-                text=[model],
-                textposition="top center",
+                mode="markers",
                 name=model,
-                marker={"size": 12, "color": MODEL_COLORS[model]},
+                marker={"size": 12, "symbol": symbol, "color": MODEL_COLORS[model]},
                 hovertemplate=(
                     f"{model}<br>{tr(language, 'metrics.volatility')}: %{{x:.2%}}"
                     f"<br>{tr(language, 'metrics.net_return')}: %{{y:.2%}}<extra></extra>"
                 ),
             )
         )
-    base_layout(figure, language, "performance.scatter_title", 450)
-    figure.update_layout(separators=",." if language == "pt-BR" else ".,", showlegend=False)
-    figure.update_xaxes(title=tr(language, "metrics.volatility"), tickformat=".0%")
-    figure.update_yaxes(title=tr(language, "metrics.net_return"), tickformat=".0%")
+    base_layout(figure, language, "performance.scatter_title", 380)
+    figure.update_layout(showlegend=True, legend=TOP_LEGEND, margin=dict(l=70, r=20, t=48, b=62))
+    figure.update_xaxes(title=tr(language, "metrics.volatility"), tickformat=".1%", automargin=True)
+    figure.update_yaxes(title=tr(language, "metrics.net_return"), tickformat=".1%", automargin=True)
     x_values = [metrics["annualized_volatility"] for metrics in family_metrics.values()]
     y_values = [metrics["annualized_return_net"] for metrics in family_metrics.values()]
     _touch_zoom_layout(
@@ -229,7 +238,7 @@ def class_allocation_figure(custom: pd.DataFrame, model: str, language: str) -> 
     )
     figure.update_layout(separators=",." if language == "pt-BR" else ".,",
         title={"text": model, "x": 0.5, "xanchor": "center", "font": {"size": 15}},
-        height=340,
+        height=300,
         margin={"l": 10, "r": 10, "t": 48, "b": 10},
         paper_bgcolor="rgba(0,0,0,0)",
         font={"family": "Inter, IBM Plex Sans, Arial, sans-serif", "color": INK, "size": 11},
@@ -252,12 +261,14 @@ def risk_figure(risk: pd.DataFrame, model: str, language: str, y_max: float | No
             x=labels, y=risk["realized_annualized_volatility"], name=tr(language, "risk.realized"), marker_color=TEAL
         )
     )
-    base_layout(figure, language, "risk.predicted_vs_realized", 350)
+    base_layout(figure, language, "risk.predicted_vs_realized", 316)
     figure.update_layout(separators=",." if language == "pt-BR" else ".,",
         barmode="group",
+        margin=dict(l=42, r=14, t=48, b=72 if len(labels) > 4 else 40),
         title={"text": model, "x": 0.5, "xanchor": "center", "font": {"size": 15}},
         showlegend=False,
     )
+    figure.update_xaxes(automargin=True, tickangle=-90 if len(labels) > 4 else 0)
     figure.update_yaxes(tickformat=".0%")
     y_values = np.concatenate(
         [risk["predicted_annualized_volatility"].to_numpy(), risk["realized_annualized_volatility"].to_numpy()]

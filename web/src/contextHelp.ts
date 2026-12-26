@@ -59,6 +59,15 @@ export function installContextHelp() {
   document.addEventListener('pointerdown', e => { if (!icon(e.target) && !layer.contains(e.target as Node)) close(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
   window.addEventListener('resize', close);
-  window.addEventListener('scroll', e => { if (layer.contains(e.target as Node)) return; if (active && !point && !pinned && document.activeElement === active) position(); else close(); }, true);
+  window.addEventListener('scroll', e => {
+    if (!active || (e.target instanceof Node && layer.contains(e.target))) return;
+    // A scroll into view can finish after pointerover. Keep help anchored if the
+    // same icon is still under the cursor or has keyboard focus.
+    const anchored = point
+      ? icon(document.elementFromPoint(point.x, point.y)) === active
+      : document.activeElement === active;
+    if (!pinned && anchored) position();
+    else close();
+  }, true);
   new MutationObserver(refresh).observe(document.body, { childList: true, subtree: true, characterData: true });
 }

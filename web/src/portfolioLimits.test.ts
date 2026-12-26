@@ -28,6 +28,18 @@ describe('feasible portfolio controls', () => {
     expect(limitMinima(raised, core).classMin.FII).toBe(60);
     expect(updateLimit(raised, core, 'FII', 0).class_caps.FII).toBe(.6);
   });
+  it('stops FX at 11% on a fixed scale without moving other caps', () => {
+    const config = { ...defaultConfig(core), class_caps: { Acao: 0, 'ETF bolsa': 0, FII: 0, 'ETF renda fixa': .39, Cambio: .23, Cripto: .5 } };
+    expect(limitMinima(config, core).classMin.Cambio).toBe(11);
+    for (const value of [11, 10, 1, 0]) {
+      const changed = updateLimit(config, core, 'Cambio', value);
+      expect(changed.class_caps).toEqual({ ...config.class_caps, Cambio: .11 });
+      expect(changed.asset_cap).toBe(.5);
+      expect(capacityPercent(changed, core)).toBe(100);
+    }
+    const counts = core.class_order.map(c => core.assets.filter(a => a.class === c).length);
+    expect(dashLimits([0, 0, 0, 39, 0, 50, 50], core.class_order, counts, 'cap-Cambio').slice(0, 7)).toEqual([0, 0, 0, 39, 11, 50, 50]);
+  });
   it('never creates an infeasible state over arbitrary single-control changes', () => {
     let config = defaultConfig(core);
     let seed = 123;
@@ -43,12 +55,12 @@ describe('feasible portfolio controls', () => {
   it('preserves untouched feasible fractional caps from shared settings', () => {
     const counts = core.class_order.map(c => core.assets.filter(a => a.class === c).length);
     const values = [50, 12.5, 50, 50, 50, 50, 50];
-    expect(dashLimits(values, core.class_order, counts, 'cap-ETF-bolsa').slice(7, 14)).toEqual(values);
+    expect(dashLimits(values, core.class_order, counts, 'cap-ETF-bolsa').slice(0, 7)).toEqual(values);
   });
   it('gives Dash the same minima and clamps only the changed control', () => {
     const counts = core.class_order.map(c => core.assets.filter(a => a.class === c).length);
     const result = dashLimits([50, 50, 50, 50, 50, 50, 1], core.class_order, counts, 'asset-cap');
-    expect(result.slice(7, 14)).toEqual([50, 50, 50, 50, 50, 50, 4]);
-    expect(result[14]).toEqual(result.slice(0, 7));
+    expect(result.slice(0, 7)).toEqual([50, 50, 50, 50, 50, 50, 4]);
+    expect(result[7]).toEqual([48, 2, 26, 10, 2, 2, 4]);
   });
 });

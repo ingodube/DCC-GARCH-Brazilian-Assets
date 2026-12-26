@@ -18,11 +18,6 @@ export interface ScreenPoint {
   y: number;
 }
 
-export interface HoverPointDescriptor {
-  curveNumber: number;
-  pointNumber: number;
-}
-
 export interface XSeries {
   x?: readonly unknown[] | null;
 }
@@ -173,21 +168,10 @@ export function nearestSeriesXValue(series: XSeries | undefined, target: number,
   return nearest;
 }
 
-export function hoverPointsAtX(series: readonly XSeries[], target: number, kind: AxisKind): HoverPointDescriptor[] {
-  return series.flatMap((trace, curveNumber) => {
-    let pointNumber = -1;
-    let distanceToNearest = Number.POSITIVE_INFINITY;
-    (trace.x ?? []).forEach((value, index) => {
-      const numeric = xNumericValue(value, kind);
-      if (numeric === null) return;
-      const distance = Math.abs(numeric - target);
-      if (distance < distanceToNearest) {
-        pointNumber = index;
-        distanceToNearest = distance;
-      }
-    });
-    return pointNumber >= 0 ? [{ curveNumber, pointNumber }] : [];
-  });
+// An array of point descriptors forces Plotly into individual-label mode.
+// One observed x value lets Plotly use the existing unified legend and date format.
+export function unifiedHoverAtX(xval: number) {
+  return { xval, hovermode: "x unified" as const };
 }
 
 export function rangesEqual(
@@ -430,6 +414,12 @@ export function attachTouchInteractions(options: PinchZoomOptions): () => void {
     }
   };
   const touchEnd = (event: TouchEvent) => {
+    // Plotly already handles the touch. A compatibility mouse click on its drag
+    // surface can also trigger a double click, clearing the tooltip and zoom.
+    if (interactionMode === "time-series" && event.type === "touchend" && event.cancelable
+      && event.touches.length === 0 && event.target instanceof Element && event.target.matches(".nsewdrag")) {
+      event.preventDefault();
+    }
     if (touchPinchActive && event.touches.length < 2) {
       touchPinchActive = false;
       startFrame = null;
@@ -472,7 +462,7 @@ export function attachTouchInteractions(options: PinchZoomOptions): () => void {
   options.container.addEventListener("pointercancel", pointerEnd, { capture: true });
   options.container.addEventListener("touchstart", touchStart, { capture: true, passive: false });
   options.container.addEventListener("touchmove", touchMove, { capture: true, passive: false });
-  options.container.addEventListener("touchend", touchEnd, { capture: true });
+  options.container.addEventListener("touchend", touchEnd, { capture: true, passive: false });
   options.container.addEventListener("touchcancel", touchEnd, { capture: true });
   document.addEventListener("pointerdown", outsidePointerDown, { capture: true });
 

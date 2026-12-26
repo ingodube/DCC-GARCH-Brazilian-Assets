@@ -1,17 +1,20 @@
 # Executive dashboard design and visual QA
 
-The interface uses a warm-white canvas, navy/graphite typography and teal analytical emphasis. Orange is reserved for warnings and losses. Structure is created with spacing and rules rather than card collections, pills, decorative shadows, gradients or editorial eyebrows.
+Use a white canvas with a navy navigation rail and a teal primary action. Keep the four model colors consistent between charts and table headers. Use rules and spacing to separate analytical sections.
 
 ## Composition rules
 
 - Keep one dominant visualization per analytical section.
-- The Results page uses four model rows and five metric columns, with horizontal table scrolling on narrow screens. Other analytical strips use at most four metrics.
+- Use one shared stylesheet across React and Dash. At 1024 px and up, use a fixed left rail. Tablets use a navy header with a single row of six sections. Below 716 px, use two rows of three sections.
+- Settings pairs investment and construction with the seven limits. Stack these groups at 760 px and below.
+- Desktop Results starts with the cumulative plot and a five-row matrix with one column per model. Pair the matrix and monetary outcomes from 1640 px. Below 716 px the matrix leads, split into two model pairs with the same metric order and 20 visible values. Allow internal scrolling only for secondary wide tables.
+- Keep Plotly titles in PNG exports and use wrapping headings on screen. Give Dash graphs a definite height in grid containers. Verify both the graph box and the inner plotting area after resizing. Keep the heatmap square and use distinct marker shapes for the risk-return comparison.
 - Prefer direct labels and compact legends.
 - Keep tables dense, decimal-aligned, horizontally scrollable when needed and sticky-headed for long asset lists.
 - Show an open scenario form on Settings before unlocking Results. Its values remain in presentation state while navigating.
 - Show the scenario builder only on Settings. Keep it mounted while hidden on other pages so filters and calculations are preserved; content-only pages use the full analytical width.
 - Use sentence case and avoid ornamental UI copy.
-- Never rely on color alone for state; active navigation and language also use weight and underline.
+- Never rely on color alone for state; active navigation and language also use weight and a visible line.
 - Keep the public navigation to Home, Settings, Results, Allocation, Risk and Methodology. Bitcoin remains an internal asset-class exposure, not a dedicated page.
 - In the main cumulative-return chart, use solid, distinct lines for the four methods. Only CDI and IPCA+6% use dashed patterns; cumulative return is expressed as a percentage from 0%.
 - Do not render an official/baseline scenario on any public page. Compare the four methods under the current settings directly.
@@ -28,7 +31,7 @@ The interface uses a warm-white canvas, navy/graphite typography and teal analyt
 
 Render one author presentation in the common shell, after the analytical content and before the research disclaimer on every page. Keep the header to the product title and language selector; do not restore the risk-calibration subtitle.
 
-The presentation uses a uniform pale background, a thin border, navy typography, teal underlined links and no shadow or gradient. Use a circular portrait, sentence-case attribution and a decorative, screen-reader-hidden σ² in its own grid column. On narrow screens place the portrait and symbol in a separate row above the biography so neither overlaps text. Links have a 44 px touch target and visible keyboard focus.
+Separate the author from the analysis with a thin rule. On desktop, use a circular portrait, a sentence-case attribution and a decorative, screen-reader-hidden σ² in its own column. On mobile, place the portrait beside the name, hide the decorative symbol and use the full width for the biography and links. Links have a 44 px touch target and visible keyboard focus.
 
 React and Dash share `dashboard/assets/author-card.css`, the local portrait in `dashboard/assets/images/` and the bilingual locale catalogs. Bundle the portrait into the static site; never depend on an external image host. Translate the biography, attribution, image description and links. Keep the requested personal quotation in English in both catalogs and mark the blockquote with `lang="en"`. The quotation is intentionally identical across locales. Author rendering must not read or update analytical state.
 
@@ -44,13 +47,15 @@ After changing the header, presentation structure or responsive styling, inspect
 
 Repeat representative desktop and mobile checks at 125% and 150% zoom. Fail review for exposed translation keys, horizontal page overflow, clipped controls, overlapping labels, truncated table headers without scroll access, focus loss, scenario reset during locale change or inaccessible tooltips.
 
+For the cumulative chart, pass the selected timestamp to Plotly as a single `xval` with `x unified`. A point array draws separate labels. Check the six series names once each after the browser processes the tap, and confirm the visible ranges are unchanged.
+
 For touch changes, additionally capture the normal and zoomed states at 768×1024 and 390×844. Verify a one-finger vertical page scroll, time-series tap inspection, horizontal one-finger navigation, pinch-in, pinch-out, two-finger repositioning, localized reset control, locale persistence, page-exit reset and unified-label alignment on Android Chrome and iOS Safari.
 
 Store review artifacts under `dashboard/artifacts/`; the folder is intentionally excluded from source control. Visual baselines are evidence, not automatic approval, and must be reviewed before replacement.
 
 ## Executive story and exploration
 
-Use a question as the product title. Reserve three computed findings for the PDF; show the five-metric matrix on Results. Highlight rounded leaders, including ties, with weight and underline rather than color alone. Keep the scope to the 2025 out-of-sample period. Do not generate claims about an earlier crisis from estimation-window data. Glossary explanations must support hover, focus and touch, with accessible descriptions.
+Use a question as the product title. Reserve three computed findings for the PDF; show the five-metric matrix on Results. Highlight rounded leaders, including ties, with bold type, a mint background and an accessible label. Keep the scope to the 2025 out-of-sample period. Do not generate claims about an earlier crisis from estimation-window data. Glossary explanations must support hover, focus and touch, with accessible descriptions.
 
 The investment simulator has separate pending/applied amount state and covers all of 2025 without a selectable entry date. The amount never changes full-study KPIs. The correlation map shows one method and 2–12 assets on saved forecast dates; use a diverging brown/teal scale fixed to [-1,1]. Allocation evolution uses the same class colors as the doughnuts and one shared legend. Keep native vertical scrolling and the existing cumulative-return pinch/pan/inspection contract.
 
@@ -72,6 +77,8 @@ Home uses a solid teal Start simulation card with white text and no secondary in
 
 All seven UI caps start at 50%, from `dashboard/ui-defaults.json`; restoring settings uses the same values. These presentation defaults are independent of historical analytical defaults. Cache precomputed families under their actual request, never the current UI defaults.
 
-For class counts n, class caps c and per-asset cap a, require sum(min(c,n*a)) >= 100%. Each slider clamps only itself to its smallest feasible integer percent; other controls remain unchanged. Show a concise minimum note only when positive, and preserve keyboard/touch bounds. With the current 41-asset universe and 50% class caps, the per-asset minimum is 4%. Stocks/REITs alone at 30/70 require a 10% asset cap. Keep solver-side validation and reject infeasible shared links without silent adjustment.
+For class counts n, class caps c and per-asset cap a, require sum(min(c,n*a)) >= 100%. Keep every physical slider track fixed at 0–100%: never bind its `min` attribute to the feasible minimum, which would rescale the track and move untouched handles. Clamp the value during dragging and keyboard input, including repeated attempts below the floor. Each slider clamps only itself to its smallest feasible integer percent; other controls remain unchanged. Show a concise minimum note only when positive, and preserve keyboard/touch bounds. With the current 41-asset universe and 50% class caps, the per-asset minimum is 4%. Stocks/REITs alone at 30/70 require a 10% asset cap. Keep solver-side validation and reject infeasible shared links without silent adjustment.
 
 Inspect each stage bilingually before proceeding: content and CTA, shared help, dynamic limits. Cover the five standard viewports plus 125%/150% equivalents, mouse/keyboard/touch, scrollable table headers, scenario execution and reset. Store evidence under the ignored artifacts directory.
+
+Dash uses a native `dcc.Input(type="range")`, with a capture-phase input guard sharing `dashLimits`. Clamp before the framework processes the input: repeatedly returning an unchanged corrected prop to a stateful slider can leave its internal drag position below the floor. Test while the pointer is still down, continue dragging below the floor, and verify all untouched values and the 0–100 track remain unchanged.

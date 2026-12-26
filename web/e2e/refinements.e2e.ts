@@ -8,19 +8,20 @@ for (const app of apps) for (const lang of ['en','pt-BR']) {
     const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
     await page.goto(`${app.url}?lang=${lang}`);
     await expect(page.locator('.start-card span')).toHaveCount(0);
-    await expect(page.locator('.start-card')).toHaveCSS('background-color', 'rgb(15, 111, 120)');
+    await expect(page.locator('.start-card')).toHaveCSS('background-color', 'rgb(0, 110, 103)');
     await page.locator('.start-card').click();
     await expect(page.locator('#investment-label,#fixed-period')).toHaveCount(0);
     const outputs = page.locator('.range-control output,.control-heading output');
     await expect(outputs).toHaveText(Array(7).fill('50%'));
-    const sliders = () => app.name === 'react' ? page.locator('.scenario-panel input[type=range]') : page.locator('.scenario-slider [role=slider]');
-    const current = async (i: number) => app.name === 'react' ? Number(await sliders().nth(i).inputValue()) : Number(await sliders().nth(i).getAttribute('aria-valuenow'));
+    const sliders = () => page.locator('.scenario-panel input[type=range]');
+    const current = async (i: number) => Number(await sliders().nth(i).inputValue());
     const set = async (i: number, value: number) => {
       const control = sliders().nth(i); await control.focus();
       if (app.name === 'react') await control.fill(String(value));
       else {
-        const min = Number(await control.getAttribute('aria-valuemin'));
         await control.press('Home');
+        await expect.poll(() => current(i)).toBeLessThanOrEqual(value);
+        const min = await current(i);
         for (let n = min; n < value; n++) await control.press('ArrowRight');
       }
       await expect.poll(() => current(i)).toBe(value);
@@ -40,8 +41,8 @@ for (const app of apps) for (const lang of ['en','pt-BR']) {
       await expect(page.locator('.context-help')).not.toBeEmpty(); await page.keyboard.press('Escape');
     }
     await page.locator('#apply-comparison,#apply-scenario').click();
-    await expect(page.locator('.kpi-matrix tbody tr')).toHaveCount(4, {timeout:90000});
-    for (const button of await page.locator('.kpi-matrix .info-icon').all()) {
+    await expect(page.locator('.kpi-matrix table:visible tbody td')).toHaveCount(20, {timeout:90000});
+    for (const button of await page.locator('.kpi-matrix .info-icon:visible').all()) {
       await button.focus(); await expect(page.locator('.context-help')).toBeVisible(); await page.keyboard.press('Escape');
     }
     for (const [width,height] of widths) {
@@ -50,14 +51,37 @@ for (const app of apps) for (const lang of ['en','pt-BR']) {
         await page.locator('.main-nav button').nth(section).click();
         if (section === 0) await expect(page.locator('.start-card')).toBeVisible();
         if (section === 1) await expect(page.locator('#simulation-amount')).toBeVisible();
-        if (section === 2) await expect(page.locator('.kpi-matrix')).toBeVisible();
+        if (section === 2) {
+          const matrix = page.locator('.kpi-matrix');
+          await expect(matrix).toBeVisible();
+          await expect(matrix.locator('table:visible')).toHaveCount(width < 716 ? 2 : 1);
+          await expect(matrix.locator('table:visible tbody td')).toHaveCount(20);
+          expect(await matrix.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+          const nav = await page.locator('.main-nav button').evaluateAll(items =>
+            items.map(el => Math.round(el.getBoundingClientRect().top)));
+          expect(new Set(nav).size).toBe(width < 716 ? 2 : width < 1024 ? 1 : 6);
+          const chart = page.locator('.wealth-figure');
+          await expect(chart).toBeVisible();
+          const area = chart.locator('.nsewdrag');
+          await expect(area).toBeVisible();
+          await expect.poll(async () => (await area.boundingBox())?.height ?? 0).toBeGreaterThan(140);
+          if (width === 390) {
+            const labels = chart.locator('.legend .legendtext');
+            await expect(labels).toHaveCount(6);
+            const rows = await labels.evaluateAll(items => items.map(item => Math.round(item.getBoundingClientRect().y)));
+            expect(new Set(rows).size).toBe(3);
+          }
+          expect((await matrix.boundingBox())!.y < (await chart.boundingBox())!.y).toBe(width < 716);
+        }
         if (section === 1 && app.name === 'dash') { const box=await page.locator('#scenario-panel').boundingBox();expect(box!.x).toBeGreaterThanOrEqual(17);expect(box!.x+box!.width).toBeLessThanOrEqual(width-17); }
         if (section === 5) { await expect(page.locator('.katex').first()).toBeVisible(); await expect(page.locator('.glossary')).toHaveCount(0); }
         await page.screenshot({path:`../dashboard/artifacts/refinements/final-${app.name}-${lang}-${width}-${section}.png`,fullPage:true});
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth+1)).toBe(true);
       }
       await page.locator('.main-nav button').nth(2).click();
-      const icon=page.locator('.kpi-matrix .info-icon').first(); await icon.hover();
+      const icon=page.locator('.kpi-matrix .info-icon:visible').first(); await icon.hover();
+      // A queued scroll must not hide help while the same icon is hovered.
+      await page.evaluate(() => document.dispatchEvent(new Event('scroll')));
       await expect(page.locator('.context-help')).toBeVisible();
       const box=await page.locator('.context-help').boundingBox(); expect(box!.x).toBeGreaterThanOrEqual(12);expect(box!.x+box!.width).toBeLessThanOrEqual(width-11);
       await page.screenshot({path:`../dashboard/artifacts/refinements/help-${app.name}-${lang}-${width}.png`});

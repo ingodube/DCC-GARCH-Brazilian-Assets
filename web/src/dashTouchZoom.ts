@@ -1,6 +1,6 @@
 import {
   attachTouchInteractions,
-  hoverPointsAtX,
+  unifiedHoverAtX,
   nearestSeriesXValue,
   plotlyRangeUpdate,
   rangesEqual,
@@ -25,7 +25,7 @@ interface DashPlotElement extends HTMLElement {
 interface PlotlyApi {
   relayout: (graph: HTMLElement, update: Record<string, unknown>) => Promise<unknown>;
   Fx: {
-    hover: (graph: HTMLElement, points: Array<{ curveNumber: number; pointNumber: number }>) => void;
+    hover: (graph: HTMLElement, points: ReturnType<typeof unifiedHoverAtX> | []) => void;
     unhover?: (graph: HTMLElement) => void;
   };
 }
@@ -109,7 +109,7 @@ function attach(wrapper: HTMLElement): void {
       hideInspection();
       return;
     }
-    window.Plotly.Fx.hover(graph, hoverPointsAtX(graph.data ?? [], selectedX, xKind));
+    window.Plotly.Fx.hover(graph, unifiedHoverAtX(selectedX));
   };
 
   const updateButton = () => {

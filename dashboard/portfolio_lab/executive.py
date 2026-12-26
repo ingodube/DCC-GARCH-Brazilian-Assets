@@ -9,7 +9,7 @@ import plotly.graph_objects as go
 from dash import dcc, html
 
 from portfolio_lab import data, insights
-from portfolio_lab.figures import CLASS_COLORS
+from portfolio_lab.figures import CLASS_COLORS, MODEL_COLORS
 from portfolio_lab.i18n import format_currency, format_number, format_percent, tr
 
 
@@ -64,57 +64,41 @@ def summary_lines(family, language):
     ]
 
 
+def model_name(model):
+    marker = html.I(style={"background": MODEL_COLORS[model]}, **{"aria-hidden": "true"})
+    return html.Span([marker, model], className="model-name")
+
+
 def top(family, language):
     terms = ["return", "volatility", "drawdown", "Sharpe", "VaR"]
-    rows = []
-    for model in data.PRIMARY_MODELS:
-        metrics = family["results"][model]["metrics"]
-        rows.append(
-            html.Tr(
-                [
-                    html.Th(model, scope="row"),
-                    *[
-                        html.Td(
-                            (format_number if key == "sharpe_cdi" else format_percent)(metrics[key], language),
-                            className="metric-best" if model in insights.leaders(family, key, direction) else "",
-                            **{
-                                "aria-label": (format_number if key == "sharpe_cdi" else format_percent)(
-                                    metrics[key], language
-                                )
-                                + " · "
-                                + tr(language, "kpi.best")
-                            }
-                            if model in insights.leaders(family, key, direction)
-                            else {},
-                        )
-                        for _, key, direction in insights.KPI
-                    ],
-                ]
-            )
-        )
-    return [
-        html.Div(
-            html.Table(
-                [
-                    html.Thead(
-                        html.Tr(
-                            [
-                                html.Th(tr(language, "table.method")),
-                                *[
-                                    html.Th([tr(language, label), info(language, terms[i])])
-                                    for i, (label, _, _) in enumerate(insights.KPI)
-                                ],
-                            ]
-                        )
-                    ),
-                    html.Tbody(rows),
-                ]
-            ),
-            className="table-wrap kpi-matrix",
-            tabIndex=0,
-        ),
+
+    def comparison(models, variant):
+        heading = html.Tr([
+            html.Th(tr(language, "table.method"), scope="col"),
+            *[html.Th(model_name(model), scope="col") for model in models],
+        ])
+        rows = []
+        for (label, key, direction), term in zip(insights.KPI, terms, strict=True):
+            best = insights.leaders(family, key, direction)
+            title = html.Div([tr(language, label), info(language, term)], className="metric-title")
+            cells = [html.Th(title, scope="row")]
+            formatter = format_number if key == "sharpe_cdi" else format_percent
+            for model in models:
+                value = formatter(family["results"][model]["metrics"][key], language)
+                attributes = {"aria-label": value + " · " + tr(language, "kpi.best")} if model in best else {}
+                cells.append(html.Td(value, className="metric-best" if model in best else "", **attributes))
+            rows.append(html.Tr(cells))
+        return html.Table([html.Thead(heading), html.Tbody(rows)], className=variant)
+
+    models = data.PRIMARY_MODELS
+    return [html.Section([
+        html.Div([
+            comparison(models, "all-models"),
+            comparison(models[:2], "model-pair"),
+            comparison(models[2:], "model-pair"),
+        ], className="table-wrap kpi-matrix"),
         html.P(tr(language, "kpi.note"), className="method-note"),
-    ]
+    ], className="indicators")]
 
 
 def story(language):
@@ -152,49 +136,29 @@ def methods(language):
 
 
 def simulation(family, language, view):
-    rows = [insights.simulate(family, m, view["start"], view["amount"]) for m in data.PRIMARY_MODELS]
-    return html.Section(
-        [
-            html.H2(tr(language, "simulation.values")),
-            html.Div(
-                html.Table(
-                    [
-                        html.Thead(
-                            html.Tr(
-                                [
-                                    html.Th(tr(language, k))
-                                    for k in [
-                                        "table.method",
-                                        "simulation.final",
-                                        "simulation.gain",
-                                        "metrics.drawdown",
-                                        "simulation.drop_money",
-                                    ]
-                                ]
-                            )
-                        ),
-                        html.Tbody(
-                            [
-                                html.Tr(
-                                    [
-                                        html.Td(r["model"]),
-                                        html.Td(format_currency(r["final_value"], language)),
-                                        html.Td(format_currency(r["net_gain"], language)),
-                                        html.Td(format_percent(r["max_drawdown"], language)),
-                                        html.Td(format_currency(r["max_drawdown_amount"], language)),
-                                    ]
-                                )
-                                for r in rows
-                            ]
-                        ),
-                    ]
-                ),
-                className="table-wrap",
-            ),
-            html.P(tr(language, "simulation.note"), className="method-note"),
-        ],
-        className="simulation",
-    )
+    columns = ["table.method", "simulation.final", "simulation.gain", "metrics.drawdown", "simulation.drop_money"]
+    labels = [tr(language, key) for key in columns]
+    rows = []
+    for model in data.PRIMARY_MODELS:
+        r = insights.simulate(family, model, view["start"], view["amount"])
+        values = [
+            format_currency(r["final_value"], language),
+            format_currency(r["net_gain"], language),
+            format_percent(r["max_drawdown"], language),
+            format_currency(r["max_drawdown_amount"], language),
+        ]
+        rows.append(html.Tr([
+            html.Th(model_name(model), scope="row"),
+            *[html.Td(value, **{"data-label": label}) for label, value in zip(labels[1:], values, strict=True)],
+        ]))
+    return html.Section([
+        html.H2(tr(language, "simulation.values")),
+        html.Div(html.Table([
+            html.Thead(html.Tr([html.Th(label, scope="col") for label in labels])),
+            html.Tbody(rows),
+        ]), className="table-wrap"),
+        html.P(tr(language, "simulation.note"), className="method-note"),
+    ], className="simulation")
 
 
 def correlation(family, language, view):
@@ -204,12 +168,14 @@ def correlation(family, language, view):
     step = min(view["step"], len(dates) - 1)
     universe = data.assets()
     selected = universe[universe["asset"].isin(view["assets"])]
+    date_label = dates[step] if language == "en" else "/".join(reversed(dates[step].split("-")))
     z = insights.correlations(frequency, dates[step], view["model"], selected["asset"].tolist())
     figure = go.Figure(
         go.Heatmap(
             z=z,
             x=["BTC-BRL*" if r["class"] == "Cripto" else r["original_ticker"] for r in selected.to_dict("records")],
             y=["BTC-BRL*" if r["class"] == "Cripto" else r["original_ticker"] for r in selected.to_dict("records")],
+            colorbar=dict(orientation="h", yref="container", y=0, yanchor="bottom", len=.88, thickness=12),
             zmin=-1,
             zmax=1,
             colorscale=[[0, "#8c510a"], [0.5, "#f5f5f5"], [1, "#01665e"]],
@@ -219,10 +185,10 @@ def correlation(family, language, view):
     figure.update_layout(
         separators=",." if language=="pt-BR" else ".,",
         height=500,
-        title=f"{view['model']} · {dates[step]}",
-        margin=dict(l=95, r=30, t=45, b=95),
-        xaxis=dict(tickangle=-45, automargin=True),
-        yaxis=dict(autorange="reversed", automargin=True),
+        title=dict(text=f"{view['model']} · {date_label}", x=.5, xanchor="center", font=dict(size=16)),
+        margin=dict(l=70, r=16, t=45, b=120),
+        xaxis=dict(tickangle=-65, constrain="domain", automargin=True),
+        yaxis=dict(autorange="reversed", automargin=True, scaleanchor="x", scaleratio=1, constrain="domain"),
         paper_bgcolor="rgba(0,0,0,0)",
         dragmode=False,
     )
@@ -252,7 +218,7 @@ def correlation(family, language, view):
                         [
                             tr(language, "correlation.date"),
                             html.Output(
-                                dates[step] if language == "en" else "/".join(reversed(dates[step].split("-"))),
+                                date_label,
                                 **{"data-date": dates[step]},
                             ),
                             dcc.Slider(
@@ -290,7 +256,7 @@ def correlation(family, language, view):
             ),
             *([html.P(tr(language, "correlation.single"), className="method-note")] if len(dates) == 1 else []),
             html.Div(
-                dcc.Graph(figure=figure, config={"displayModeBar": False, "responsive": True}), className="figure-block"
+                dcc.Graph(figure=figure, config={"displayModeBar": False, "responsive": True}), className="figure-block heatmap"
             ),
         ]
     )
@@ -317,7 +283,8 @@ def evolution(family, language):
         figure.update_layout(
             height=320,
             title=dict(text=model, font=dict(size=15)),
-            margin=dict(l=45, r=15, t=40, b=45),
+            margin=dict(l=45, r=15, t=40, b=54),
+            xaxis=dict(automargin=True, tickformat="%m/%Y" if language == "pt-BR" else "%b %Y"),
             showlegend=False,
             yaxis=dict(tickformat=".0%", range=[0, 1]),
             separators=",." if language=="pt-BR" else ".,",

@@ -3,7 +3,7 @@ import {
   calculateHorizontalPanRanges,
   calculatePinchRanges,
   dateBounds,
-  hoverPointsAtX,
+  unifiedHoverAtX,
   nearestSeriesXValue,
   plotlyRangeUpdate,
   rangesEqual,
@@ -127,14 +127,11 @@ describe("time-series inspection helpers", () => {
     expect(xValueAtScreenPoint({ x: 75, y: 10 }, { min: 100, max: 200 }, area)).toBe(175);
   });
 
-  it("selects the nearest observed date and one point from every series", () => {
+  it("selects the nearest observed date for a single unified hover", () => {
     const target = Date.parse("2025-01-04");
     const selected = nearestSeriesXValue({ x: dates }, target, "date");
     expect(selected).toBe(Date.parse("2025-01-03"));
-    expect(hoverPointsAtX([{ x: dates }, { x: dates }], selected!, "date")).toEqual([
-      { curveNumber: 0, pointNumber: 1 },
-      { curveNumber: 1, pointNumber: 1 },
-    ]);
+    expect(unifiedHoverAtX(selected!)).toEqual({ xval: Date.parse("2025-01-03"), hovermode: "x unified" });
   });
 });
 

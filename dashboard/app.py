@@ -74,17 +74,16 @@ def default_request() -> ScenarioRequest:
 
 UI_DEFAULTS = json.loads((Path(__file__).parent / "ui-defaults.json").read_text(encoding="utf-8"))
 
-def slider(identifier: str, value: float) -> dcc.Slider:
-    return dcc.Slider(
+def slider(identifier: str, value: float) -> html.Div:
+    return html.Div(dcc.Input(
         id=identifier,
+        type="range",
         min=0,
         max=100,
         step=1,
         value=int(value * 100),
-        marks={0: "0", 25: "25", 50: "50", 75: "75", 100: "100%"},
-        tooltip={"placement": "bottom", "always_visible": False},
-        className="scenario-slider",
-    )
+        className="portfolio-limit",
+    ), className="scenario-slider")
 
 
 def information_tip(identifier: str, language: str = DEFAULT_LANGUAGE) -> html.Span:
@@ -161,6 +160,8 @@ def graph(
     figure.update_layout(uirevision=revision, dragmode="zoom")
     return html.Div(
         [
+            *([html.H2(label)] if graph_id in ("wealth-chart", "performance-chart") else []),
+            *([html.Div(tr(language, "overview.wealth_y"), className="axis-caption")] if graph_id == "wealth-chart" else []),
             html.Div(
                 html.Button(
                     tr(language, "chart.reset_zoom"),
@@ -182,7 +183,7 @@ def graph(
                 else []
             ),
         ],
-        className="figure-block interactive-plot",
+        className="figure-block interactive-plot" + ({"wealth-chart": " wealth-figure", "performance-chart": " scatter-figure"}.get(graph_id, "")),
         role="group",
         **{
             "aria-label": label,
@@ -254,7 +255,7 @@ def simple_table(headers: list[str], rows: list[list[object]], class_name: str =
             [html.Thead(html.Tr([html.Th(header) for header in headers]))]
             + [html.Tbody([html.Tr([html.Td(value) for value in row]) for row in rows])]
         ),
-        className=f"table-wrap {class_name}",
+        className=f"table-wrap {class_name}", tabIndex=0,
     )
 
 
@@ -348,8 +349,8 @@ def performance_page(language: str, family_payload: dict, view=None) -> html.Sec
     return html.Section(
         [
             html.H1(tr(language, "performance.title")),
-            *executive.top(family_payload, language),
             *overview_page(language, family_payload).children,
+            *executive.top(family_payload, language),
             executive.simulation(family_payload, language, view or default_view()),
             graph(
                 performance_scatter(metrics_by_model, language),
@@ -362,9 +363,10 @@ def performance_page(language: str, family_payload: dict, view=None) -> html.Sec
             simple_table(
                 [tr(language, "table.method"), *[tr(language, item[0]) for item in metric_keys]],
                 rows,
+                "metric-detail",
             ),
         ],
-        className="content-section",
+        className="content-section performance-page",
     )
 
 
@@ -456,7 +458,7 @@ def allocation_page(language: str, family_payload: dict, view=None) -> html.Sect
                 "weights-table",
             ),
         ],
-        className="content-section",
+        className="content-section allocation-page",
     )
 
 
@@ -509,7 +511,7 @@ def risk_page(language: str, family_payload: dict, view=None) -> html.Section:
                 "risk",
             ),
         ],
-        className="content-section",
+        className="content-section risk-page",
     )
 
 
@@ -639,7 +641,7 @@ def app_layout() -> html.Div:
                 className="app-header",
             ),
             html.Nav(
-                [html.Button(id=f"nav-{name}", className="nav-link", disabled=name in {"results","allocation","risk"}) for name in NAVIGATION],
+                [html.Button(id=f"nav-{name}", className="nav-link", disabled=name in {"results","allocation","risk"}, **{"data-page": name}) for name in NAVIGATION],
                 id="main-navigation",
                 className="main-nav",
                 **{"aria-label": tr(DEFAULT_LANGUAGE, "accessibility.primary_navigation")},
@@ -650,96 +652,104 @@ def app_layout() -> html.Div:
                     html.Aside(
                         [
                             html.H1(id="scenario-title"),
-                            html.Div(html.Label([html.Span(id="amount-label"),dcc.Input(id="simulation-amount",type="text",inputMode="decimal",value="100,000.00",debounce=True)]),className="inline-controls"),
-                            html.H2(id="construction-label"),
-                            html.Div(
-                                [
-                                    field_label("frequency-label", "frequency-select", "frequency"),
-                                    dcc.Dropdown(
-                                        id="frequency-select",
-                                        options=[
-                                            {"label": tr("en", f"frequency.{value}"), "value": value}
-                                            for value in data.FREQUENCIES
+                            html.Div([
+                                html.Div([
+                                    html.Div(html.Label([html.Span(id="amount-label"),dcc.Input(id="simulation-amount",type="text",inputMode="decimal",value="100,000.00",debounce=True)]),className="inline-controls"),
+                                    html.H2(id="construction-label"),
+                                    html.Div(
+                                        [
+                                            field_label("frequency-label", "frequency-select", "frequency"),
+                                            dcc.Dropdown(
+                                                id="frequency-select",
+                                                options=[
+                                                    {"label": tr("en", f"frequency.{value}"), "value": value}
+                                                    for value in data.FREQUENCIES
+                                                ],
+                                                value="Estatico",
+                                                clearable=False,
+                                            ),
                                         ],
-                                        value="Estatico",
-                                        clearable=False,
+                                        className="select-control",
                                     ),
-                                ],
-                                className="select-control",
-                            ),
-                            html.Div(
-                                [
-                                    field_label("mean-label", "mean-select", "mean"),
-                                    dcc.Dropdown(
-                                        id="mean-select",
-                                        options=mean_options(DEFAULT_LANGUAGE),
-                                        value="BL_moderado_liquidez",
-                                        clearable=False,
-                                    ),
-                                ],
-                                className="select-control",
-                            ),
-                            html.Div(
-                                [
-                                    field_label("cost-label", "cost-select", "cost"),
-                                    dcc.Dropdown(
-                                        id="cost-select",
-                                        options=[
-                                            {"label": tr("en", f"cost.{value}"), "value": value}
-                                            for value in ("baixo", "base", "alto")
+                                    html.Div(
+                                        [
+                                            field_label("mean-label", "mean-select", "mean"),
+                                            dcc.Dropdown(
+                                                id="mean-select",
+                                                options=mean_options(DEFAULT_LANGUAGE),
+                                                value="BL_moderado_liquidez",
+                                                clearable=False,
+                                            ),
                                         ],
-                                        value="base",
-                                        clearable=False,
+                                        className="select-control",
                                     ),
-                                ],
-                                className="select-control",
-                            ),
-                            html.Div(
-                                [html.H3(id="class-limits-label"), information_tip("limits")],
-                                className="section-heading-row",
-                            ),
-                            scenario_control(
-                                "class-Acao-label",
-                                "cap-Acao",
-                                UI_DEFAULTS["class_cap_percent"]/100,
-                                "class-Acao",
-                            ),
-                            scenario_control(
-                                "class-ETF-bolsa-label",
-                                "cap-ETF-bolsa",
-                                UI_DEFAULTS["class_cap_percent"]/100,
-                                "class-ETF-bolsa",
-                            ),
-                            scenario_control(
-                                "class-FII-label", "cap-FII", UI_DEFAULTS["class_cap_percent"]/100, "class-FII"
-                            ),
-                            scenario_control(
-                                "class-ETF-renda-fixa-label",
-                                "cap-ETF-renda-fixa",
-                                UI_DEFAULTS["class_cap_percent"]/100,
-                                "class-ETF-renda-fixa",
-                            ),
-                            scenario_control(
-                                "class-Cambio-label",
-                                "cap-Cambio",
-                                UI_DEFAULTS["class_cap_percent"]/100,
-                                "class-Cambio",
-                            ),
-                            scenario_control(
-                                "class-Cripto-label",
-                                "cap-Cripto",
-                                UI_DEFAULTS["class_cap_percent"]/100,
-                                "class-Cripto",
-                            ),
-                            scenario_control("asset-cap-label", "asset-cap", UI_DEFAULTS["asset_cap_percent"]/100, "asset-limit"),
+                                    html.Div(
+                                        [
+                                            field_label("cost-label", "cost-select", "cost"),
+                                            dcc.Dropdown(
+                                                id="cost-select",
+                                                options=[
+                                                    {"label": tr("en", f"cost.{value}"), "value": value}
+                                                    for value in ("baixo", "base", "alto")
+                                                ],
+                                                value="base",
+                                                clearable=False,
+                                            ),
+                                        ],
+                                        className="select-control",
+                                    ),
+                                ], className="settings-fields"),
+                                html.Div([
+                                    html.Div(
+                                        [html.H3(id="class-limits-label"), information_tip("limits")],
+                                        className="section-heading-row",
+                                    ),
+                                    scenario_control(
+                                        "class-Acao-label",
+                                        "cap-Acao",
+                                        UI_DEFAULTS["class_cap_percent"]/100,
+                                        "class-Acao",
+                                    ),
+                                    scenario_control(
+                                        "class-ETF-bolsa-label",
+                                        "cap-ETF-bolsa",
+                                        UI_DEFAULTS["class_cap_percent"]/100,
+                                        "class-ETF-bolsa",
+                                    ),
+                                    scenario_control(
+                                        "class-FII-label", "cap-FII", UI_DEFAULTS["class_cap_percent"]/100, "class-FII"
+                                    ),
+                                    scenario_control(
+                                        "class-ETF-renda-fixa-label",
+                                        "cap-ETF-renda-fixa",
+                                        UI_DEFAULTS["class_cap_percent"]/100,
+                                        "class-ETF-renda-fixa",
+                                    ),
+                                    scenario_control(
+                                        "class-Cambio-label",
+                                        "cap-Cambio",
+                                        UI_DEFAULTS["class_cap_percent"]/100,
+                                        "class-Cambio",
+                                    ),
+                                    scenario_control(
+                                        "class-Cripto-label",
+                                        "cap-Cripto",
+                                        UI_DEFAULTS["class_cap_percent"]/100,
+                                        "class-Cripto",
+                                    ),
+                                    scenario_control("asset-cap-label", "asset-cap", UI_DEFAULTS["asset_cap_percent"]/100, "asset-limit"),
+                                ], className="settings-limits"),
+                            ], className="settings-grid"),
                             html.Div(
                                 id="scenario-message",
                                 className="scenario-message",
                                 role="status",
                                 **{"aria-live": "polite"},
                             ),
-                            html.Button(id="apply-scenario", className="primary-action", n_clicks=0),
-                            html.Button(id="reset-scenario", className="text-action", n_clicks=0),
+                            html.Div([
+                                html.Button(id="apply-scenario", className="primary-action", n_clicks=0),
+                                html.Button(id="reset-scenario", className="text-action", n_clicks=0),
+                            ], className="settings-actions"),
                             html.Button(id="download-scenario", hidden=True, n_clicks=0),
                         ],
                         id="scenario-panel",
@@ -761,11 +771,25 @@ def app_layout() -> html.Div:
             html.Footer(id="disclaimer", className="app-footer"),
         ],
         id="app-shell",
+        className="app-shell",
         lang=DEFAULT_LANGUAGE,
     )
 
 
 app.layout = app_layout
+
+clientside_callback(
+    """function(page) {
+        window.scrollTo(0, 0);
+        document.querySelectorAll('.main-nav button').forEach(button => {
+            if (button.dataset.page === page) button.setAttribute('aria-current', 'page');
+            else button.removeAttribute('aria-current');
+        });
+        return page;
+    }""",
+    Output("app-shell", "data-page"),
+    Input("navigation-store", "data"),
+)
 
 clientside_callback(
     """function(title,language) { document.title = title; document.documentElement.lang=language; return title; }""",
@@ -984,6 +1008,7 @@ def normalize_amount(_blur,language,text,previous_language):
 )
 def calculate_scenario(_apply,frequency,mean,cost,*values):
     *limits,amount_text,language,view,_session=values
+    limits = [float(value) for value in limits]
     amount=parse_amount(amount_text,language)
     if amount is None:
         return no_update,"simulation.invalid",no_update,no_update
@@ -1236,11 +1261,11 @@ clientside_callback(
     """async function(...args) {
       const universe=args.pop();
       for(let i=0;i<100 && !window.PortfolioSettings;i++) await new Promise(r=>setTimeout(r,50));
-      if(!window.PortfolioSettings) return Array(15).fill(dash_clientside.no_update);
+      if(!window.PortfolioSettings) return Array(8).fill(dash_clientside.no_update);
+      window.PortfolioSettings.setUniverse(universe);
       const trigger=dash_clientside.callback_context.triggered[0]?.prop_id.split('.')[0] || '';
       return window.PortfolioSettings.dashLimits(args,universe.classes,universe.counts,trigger);
     }""",
-    *[Output(identifier,"min") for identifier in LIMIT_IDS],
     *[Output(identifier,"value",allow_duplicate=True) for identifier in LIMIT_IDS],
     Output("limit-minima","data"),
     *[Input(identifier,"value") for identifier in LIMIT_IDS],

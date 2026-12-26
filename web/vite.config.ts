@@ -12,5 +12,8 @@ export default defineConfig({
   base: "/DCC-GARCH-Brazilian-Assets/",
   build: { target: "es2022", sourcemap: true },
   worker: { format: "es" },
-  server: { host: "127.0.0.1", port: 4173 },
+  server: {
+    host: "127.0.0.1", port: 4173,
+    fs: { allow: [".", "../dashboard/assets", "../dashboard/locales", "../dashboard/math-equations.json", "../dashboard/ui-defaults.json"] },
+  },
 });
